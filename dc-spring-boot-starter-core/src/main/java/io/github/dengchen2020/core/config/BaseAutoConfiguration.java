@@ -1,6 +1,7 @@
 package io.github.dengchen2020.core.config;
 
 import io.github.dengchen2020.aot.DcHintsTrimmer;
+import io.github.dengchen2020.core.ai.EmbeddingService;
 import io.github.dengchen2020.core.utils.RestClientUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -8,6 +9,7 @@ import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.thread.Threading;
 import org.springframework.boot.autoconfigure.web.client.RestClientBuilderConfigurer;
 import org.springframework.context.annotation.*;
@@ -64,6 +66,16 @@ public final class BaseAutoConfiguration implements InitializingBean {
         RestClient restClient(RestClient.Builder builder) {
             return builder.build();
         }
+
+        @ConditionalOnProperty({"spring.ai.openai.embedding.base-url", "spring.ai.openai.embedding.model"})
+        @Bean
+        EmbeddingService embeddingService(Environment environment) {
+            var baseUrl = environment.getProperty("spring.ai.openai.embedding.base-url");
+            var model = environment.getProperty("spring.ai.openai.embedding.model");
+            var apiKey = environment.getProperty("spring.ai.openai.embedding.api-key");
+            return new EmbeddingService(baseUrl, model, apiKey);
+        }
+
     }
 
 }
