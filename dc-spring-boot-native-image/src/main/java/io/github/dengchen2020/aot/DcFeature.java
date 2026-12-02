@@ -44,6 +44,7 @@ class DcFeature implements Feature {
     @Override
     public void beforeAnalysis(BeforeAnalysisAccess access) {
         FeatureUtils featureUtils = new FeatureUtils(access.getApplicationClassLoader());
+        tomcat(featureUtils);
         awt(featureUtils, access);
         lettuce(featureUtils);
         serializedLambda(featureUtils, access);
@@ -54,6 +55,37 @@ class DcFeature implements Feature {
         precompute(featureUtils, access);
         playwright(featureUtils, access);
         ognl(featureUtils, access);
+    }
+
+    /**
+     * tomcat内嵌容器
+     */
+    private void tomcat(FeatureUtils featureUtils) {
+        if (!Boolean.getBoolean("dc.aot.memory.optimize")) return; // 测试特性，优化native-image运行时的内存占用，默认不启用
+        if (featureUtils.isPresent("org.apache.catalina.startup.Tomcat")) {
+            var buildTimePackages = new String[]{"org.apache.catalina", "org.apache.coyote", "org.apache.tomcat", "org.apache.juli", "jakarta.servlet"};
+            var runTimePackages = new String[]{"org.apache.tomcat.util.modeler", "org.apache.catalina.mbeans", "org.apache.tomcat.jni"};
+            RuntimeClassInitialization.initializeAtBuildTime(buildTimePackages);
+            RuntimeClassInitialization.initializeAtRunTime(runTimePackages);
+            if (debug) System.out.println("initialize at build time " + String.join(",", buildTimePackages));
+            if (debug) System.out.println("initialize at run time " + String.join(",", runTimePackages));
+
+            // 加密套件枚举会被 SSLHostConfigCertificate$Type 的构建期状态引用，只能按类排除
+            for (String className : new String[]{
+                    "org.apache.tomcat.util.net.openssl.OpenSSLEngine",
+                    "org.apache.tomcat.util.net.openssl.OpenSSLContext"}) {
+                var c = featureUtils.loadClass(className);
+                if (c == null) continue;
+                RuntimeClassInitialization.initializeAtRunTime(c);
+                if (debug) System.out.println("initialize at run time " + className);
+            }
+
+            // tomcat-embed-websocket 是独立依赖，jakarta.websocket 只随它引入
+            if (featureUtils.isPresent("org.apache.tomcat.websocket.WsWebSocketContainer")) {
+                RuntimeClassInitialization.initializeAtBuildTime("jakarta.websocket");
+                if (debug) System.out.println("initialize at build time jakarta.websocket");
+            }
+        }
     }
 
     private void awt(FeatureUtils featureUtils, BeforeAnalysisAccess access) {
