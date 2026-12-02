@@ -1,24 +1,17 @@
 package io.github.dengchen2020.jpa.config;
 
 import com.querydsl.sql.SQLTemplates;
-import io.github.dengchen2020.jpa.base.BaseJpaRepositoryFragmentsContributor;
 import io.github.dengchen2020.jpa.base.DcEvaluationContextExtension;
 import io.github.dengchen2020.jpa.base.QuerydslJdbcRepositoryFragmentsContributor;
-import io.github.dengchen2020.jpa.base.QuerydslJpaRepositoryFragmentsContributor;
 import org.hibernate.cfg.AvailableSettings;
-import org.jspecify.annotations.NonNull;
-import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.config.BeanPostProcessor;
+import org.springframework.beans.factory.support.BeanDefinitionRegistryPostProcessor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.hibernate.autoconfigure.HibernatePropertiesCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.Ordered;
 import org.springframework.core.env.Environment;
-import org.springframework.data.jpa.repository.support.JpaRepositoryFactoryBean;
-import org.springframework.data.jpa.repository.support.JpaRepositoryFragmentsContributor;
 
 import javax.sql.DataSource;
 
@@ -71,38 +64,8 @@ public final class JpaAutoConfiguration {
     }
 
     @Bean
-    static BeanPostProcessor dcJpaBeanPostProcessor(ObjectProvider<JpaRepositoryFragmentsContributor> jpaRepositoryFragmentsContributors) {
-        return new DcJpaBeanPostProcessor(jpaRepositoryFragmentsContributors);
-    }
-
-    /**
-     * 注册JPA存储库片段
-     */
-    static class DcJpaBeanPostProcessor implements BeanPostProcessor, Ordered {
-
-        private final ObjectProvider<JpaRepositoryFragmentsContributor> jpaRepositoryFragmentsContributors;
-
-        DcJpaBeanPostProcessor(ObjectProvider<JpaRepositoryFragmentsContributor> jpaRepositoryFragmentsContributors) {
-            this.jpaRepositoryFragmentsContributors = jpaRepositoryFragmentsContributors;
-        }
-
-        @Override
-        public @NonNull Object postProcessBeforeInitialization(Object bean, String beanName) throws BeansException {
-            if (bean instanceof JpaRepositoryFactoryBean<?,?,?> jpaRepositoryFactoryBean) {
-                if (bean.getClass() != JpaRepositoryFactoryBean.class) return bean; // 如果不是默认的JpaRepositoryFactoryBean就跳过
-                var contributor = BaseJpaRepositoryFragmentsContributor.INSTANCE.andThen(QuerydslJpaRepositoryFragmentsContributor.INSTANCE);
-                for (var fragmentsContributor : jpaRepositoryFragmentsContributors) {
-                    contributor = contributor.andThen(fragmentsContributor);
-                }
-                jpaRepositoryFactoryBean.setRepositoryFragmentsContributor(contributor.andThen(JpaRepositoryFragmentsContributor.DEFAULT));
-            }
-            return bean;
-        }
-
-        @Override
-        public int getOrder() {
-            return 0;
-        }
+    static BeanDefinitionRegistryPostProcessor dcJpaBeanDefinitionRegistryPostProcessor() {
+        return new DcJpaBeanPostProcessor();
     }
 
 }

@@ -39,7 +39,7 @@ public final class QuerydslJpaRepositoryFragmentsContributor implements JpaRepos
     public RepositoryComposition.RepositoryFragments describe(RepositoryMetadata metadata) {
         if (!isSupportedRepositoryInterface(metadata)) return RepositoryComposition.RepositoryFragments.empty();
         return RepositoryComposition.RepositoryFragments
-                .of(RepositoryFragment.structural(QuerydslJpaRepository.class, QuerydslJpaRepositoryExecutor.class));
+                .of(RepositoryFragment.structural(QuerydslJpaRepositoryExecutor.class, QuerydslJpaRepositoryExecutor.class));
     }
 
 }
