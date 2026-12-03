@@ -5,7 +5,6 @@ import io.github.dengchen2020.jpa.base.DcEvaluationContextExtension;
 import io.github.dengchen2020.jpa.base.QuerydslJdbcRepositoryFragmentsContributor;
 import org.hibernate.cfg.AvailableSettings;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.support.BeanDefinitionRegistryPostProcessor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.hibernate.autoconfigure.HibernatePropertiesCustomizer;
@@ -64,7 +63,7 @@ public final class JpaAutoConfiguration {
     }
 
     @Bean
-    static BeanDefinitionRegistryPostProcessor dcJpaBeanDefinitionRegistryPostProcessor() {
+    static DcJpaBeanPostProcessor dcJpaBeanPostProcessor() {
         return new DcJpaBeanPostProcessor();
     }
 

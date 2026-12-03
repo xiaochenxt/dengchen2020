@@ -32,8 +32,10 @@ class DcJpaRepositoryFragmentsContributor implements JpaRepositoryFragmentsContr
         delegate = compose(beanFactory.getBeanProvider(JpaRepositoryFragmentsContributor.class));
     }
 
-    static JpaRepositoryFragmentsContributor compose(ObjectProvider<JpaRepositoryFragmentsContributor> jpaRepositoryFragmentsContributors) {
-        var contributor = BaseJpaRepositoryFragmentsContributor.INSTANCE.andThen(QuerydslJpaRepositoryFragmentsContributor.INSTANCE);
+    static JpaRepositoryFragmentsContributor compose(
+            ObjectProvider<JpaRepositoryFragmentsContributor> jpaRepositoryFragmentsContributors) {
+        var contributor = BaseJpaRepositoryFragmentsContributor.INSTANCE
+                .andThen(QuerydslJpaRepositoryFragmentsContributor.INSTANCE);
         for (var fragmentsContributor : jpaRepositoryFragmentsContributors) {
             contributor = contributor.andThen(fragmentsContributor);
         }
