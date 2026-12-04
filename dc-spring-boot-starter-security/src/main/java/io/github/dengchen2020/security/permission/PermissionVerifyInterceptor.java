@@ -1,10 +1,8 @@
 package io.github.dengchen2020.security.permission;
 
 import io.github.dengchen2020.core.interceptor.BaseHandlerMethodInterceptor;
-import io.github.dengchen2020.core.security.context.SecurityContextHolder;
-import io.github.dengchen2020.core.security.principal.AnonymousAuthentication;
-import io.github.dengchen2020.core.security.principal.Authentication;
 import io.github.dengchen2020.security.annotation.HasPermission;
+import io.github.dengchen2020.security.authentication.web.AuthenticationHttpServletRequestWrapper;
 import io.github.dengchen2020.security.exception.NoPermissionException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -28,12 +26,15 @@ public class PermissionVerifyInterceptor extends BaseHandlerMethodInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, HandlerMethod handlerMethod) {
-        Authentication authentication = SecurityContextHolder.getAuthentication();
-        if (authentication instanceof AnonymousAuthentication) return true;
-        HasPermission hasPermission = handlerMethod.getMethod().getAnnotation(HasPermission.class);
+        var authentication = AuthenticationHttpServletRequestWrapper.unwrap(request).getAuthentication();
+        if (authentication != null) {
+            if (authentication.anonymous()) return true;
+        }
+        var hasPermission = handlerMethod.getMethod().getAnnotation(HasPermission.class);
         if (hasPermission == null) hasPermission = handlerMethod.getBeanType().getAnnotation(HasPermission.class);
         if (hasPermission == null) return true;
         var permissions = hasPermission.value().length == 0 ? new String[]{request.getRequestURI()} : hasPermission.value();
+        if (authentication == null) throw new NoPermissionException("您没有经过身份认证", permissions);
         if (permissionVerifier.hasPermission(authentication, permissions)) return true;
         throw new NoPermissionException(permissions);
     }

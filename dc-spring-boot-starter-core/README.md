@@ -12,11 +12,11 @@ Page page = Page.of(1, 10);
 Page page = Page.of(1, 10, false); // 不查总条数
 ```
 
-认证上下文（SecurityContextHolder）：
+认证上下文（AuthenticationContext）：
 
 ```java
 // 获取当前登录用户
-Authentication auth = SecurityContextHolder.getAuthentication();
+Authentication auth = AuthenticationContext.get();
 String userId = auth.userId();
 
 // 获取租户信息

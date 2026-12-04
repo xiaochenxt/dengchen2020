@@ -3,9 +3,6 @@ package io.github.dengchen2020.cache.caffeine;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
-import java.io.Serial;
-import java.io.Serializable;
-
 /**
  * 缓存同步参数
  *
@@ -17,9 +14,7 @@ import java.io.Serializable;
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public record CacheSyncParam(int type, String[] cacheName, Object key, String _keyType) implements Serializable {
-    @Serial
-    private static final long serialVersionUID = 1L;
+public record CacheSyncParam(int type, String[] cacheName, Object key, String _keyType) {
 
     public CacheSyncParam {
         if (_keyType != null && key instanceof Number number) {

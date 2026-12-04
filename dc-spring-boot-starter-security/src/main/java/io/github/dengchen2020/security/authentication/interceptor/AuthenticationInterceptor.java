@@ -1,9 +1,9 @@
 package io.github.dengchen2020.security.authentication.interceptor;
 
 import io.github.dengchen2020.core.interceptor.BaseHandlerMethodInterceptor;
-import io.github.dengchen2020.core.security.context.SecurityContextHolder;
-import io.github.dengchen2020.core.security.principal.AnonymousAuthentication;
+import io.github.dengchen2020.core.security.principal.Authentication;
 import io.github.dengchen2020.security.annotation.NoTokenRequired;
+import io.github.dengchen2020.security.authentication.web.AuthenticationHttpServletRequestWrapper;
 import io.github.dengchen2020.security.exception.SessionTimeOutException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -22,15 +22,17 @@ public class AuthenticationInterceptor extends BaseHandlerMethodInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, HandlerMethod handlerMethod) {
-        var authentication = SecurityContextHolder.getAuthentication();
-        if (authentication != null) {
-            authentication.afterAuthentication(request);
+        var userPrincipal = request.getUserPrincipal();
+        if (userPrincipal != null) {
+            if (userPrincipal instanceof Authentication authentication) {
+                authentication.afterAuthentication(request);
+            }
             return true;
         }
-        NoTokenRequired noTokenRequired = handlerMethod.getMethod().getAnnotation(NoTokenRequired.class);
+        var noTokenRequired = handlerMethod.getMethod().getAnnotation(NoTokenRequired.class);
         if (noTokenRequired == null) noTokenRequired = handlerMethod.getBeanType().getAnnotation(NoTokenRequired.class);
         if (noTokenRequired != null) {
-            SecurityContextHolder.setAuthentication(AnonymousAuthentication.INSTANCE);
+            AuthenticationHttpServletRequestWrapper.unwrap(request).setAuthentication(Authentication.createAnonymous(null));
             return true;
         }
         var exceptionMessage = request.getAttribute(EXCEPTION_MESSAGE);

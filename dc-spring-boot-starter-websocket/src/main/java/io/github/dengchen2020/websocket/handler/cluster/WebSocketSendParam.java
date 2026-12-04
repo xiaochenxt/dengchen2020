@@ -4,8 +4,6 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import org.springframework.web.socket.CloseStatus;
 
-import java.io.Serial;
-import java.io.Serializable;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 
@@ -25,9 +23,7 @@ import java.nio.charset.StandardCharsets;
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record WebSocketSendParam(String[] userId, Long tenantId, byte[] msg, int type, int msgType, Integer closeCode,
-                                 String closeReason) implements Serializable {
-    @Serial
-    private static final long serialVersionUID = 1L;
+                                 String closeReason) {
 
     private WebSocketSendParam(String[] userId, byte[] msg, int type, int msgType) {
         this(userId, null, msg, type, msgType, null, null);

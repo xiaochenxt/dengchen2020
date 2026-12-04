@@ -3,8 +3,6 @@ package io.github.dengchen2020.core.security.principal;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
-import java.io.Serial;
-import java.io.Serializable;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -15,10 +13,8 @@ import java.util.Map;
  * @since 2024/4/28
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public class SimpleUserAuthentication implements Authentication, Serializable {
+public class SimpleUserAuthentication implements Authentication {
 
-    @Serial
-    private static final long serialVersionUID = 1L;
     private final String userId;
     @JsonProperty
     private final Map<String, String> attributes;

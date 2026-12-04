@@ -81,7 +81,7 @@ PermissionVerifyInterceptor.preHandle()
     ↓
 获取 HandlerMethod 上的 @HasPermission 注解
     ├── 无注解 → 放行
-    └── 有注解 → 从 SecurityContextHolder 获取当前用户认证信息
+    └── 有注解 → 从 AuthenticationContext 获取当前用户认证信息
                   ↓ 认证信息不是 PermissionsInfo 类型 → 抛异常
                   ↓ 是 PermissionsInfo → 调用 PermissionVerifier.hasPermission()
                       ↓ 有权限 → 放行
