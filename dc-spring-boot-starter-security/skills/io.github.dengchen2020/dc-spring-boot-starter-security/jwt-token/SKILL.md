@@ -73,13 +73,6 @@ public record AppAuthentication(String userId, String nickname, String role)
 public Result login() { ... }
 ```
 
-或在 properties 中全局配置：
-
-```properties
-dc.security.resource.permit-path[0]=/api/login
-dc.security.resource.permit-path[1]=/api/public/**
-```
-
 ## 实现原理
 
 ### Token 创建
