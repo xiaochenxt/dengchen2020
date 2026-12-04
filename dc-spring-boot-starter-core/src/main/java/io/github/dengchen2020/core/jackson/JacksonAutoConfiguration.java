@@ -22,6 +22,7 @@ import java.util.List;
  * @author xiaochen
  * @since 2024/7/17
  */
+@ConditionalOnClass(JsonMapper.class)
 @Configuration(proxyBeanMethods = false)
 public final class JacksonAutoConfiguration {
 
