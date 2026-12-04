@@ -1,7 +1,7 @@
 package io.github.dengchen2020.ratelimiter;
 
 import io.github.dengchen2020.core.interceptor.BaseHandlerMethodInterceptor;
-import io.github.dengchen2020.core.security.principal.AnonymousAuthentication;
+import io.github.dengchen2020.core.security.principal.Authentication;
 import io.github.dengchen2020.core.utils.RequestUtils;
 import io.github.dengchen2020.ratelimiter.annotation.RateLimit;
 import io.github.dengchen2020.ratelimiter.annotation.RateLimitStrategy;
@@ -35,7 +35,7 @@ public abstract class AbstractRateLimiterInterceptor extends BaseHandlerMethodIn
         switch (strategy) {
             case userAndUri -> {
                 Principal principal = request.getUserPrincipal();
-                if (principal == null || principal instanceof AnonymousAuthentication) {
+                if (principal == null || (principal instanceof Authentication authentication && authentication.anonymous())) {
                     limitKey = RequestUtils.getRemoteAddr(request) + ":" + methodName;
                 } else {
                     limitKey = principal.getName()+ ":" + methodName;
@@ -45,7 +45,7 @@ public abstract class AbstractRateLimiterInterceptor extends BaseHandlerMethodIn
             case ipAndUri -> limitKey = RequestUtils.getRemoteAddr(request) + ":" + methodName;
             case user -> {
                 Principal principal = request.getUserPrincipal();
-                if (principal == null || principal instanceof AnonymousAuthentication) {
+                if (principal == null || (principal instanceof Authentication authentication && authentication.anonymous())) {
                     limitKey = RequestUtils.getRemoteAddr(request);
                 } else {
                     limitKey = principal.getName();

@@ -1,11 +1,12 @@
 package io.github.dengchen2020.core.scheduled;
 
-import io.github.dengchen2020.core.event.ScheduledHandleBeforeEvent;
+import io.github.dengchen2020.core.security.context.AuthenticationContext;
+import io.github.dengchen2020.core.security.principal.Authentication;
 import io.github.dengchen2020.core.utils.IPUtils;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.SmartLifecycle;
+import org.springframework.core.Ordered;
 import org.springframework.core.env.Environment;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -28,7 +29,7 @@ public class ScheduledPreventConcurrencyAop implements MethodInterceptor, SmartL
 
     public static final int PHASE = 20000;
 
-    public static final int ORDER = org.springframework.core.Ordered.HIGHEST_PRECEDENCE + 3000;
+    public static final int ORDER = Ordered.HIGHEST_PRECEDENCE + 3000;
 
     private volatile boolean running = false;
 
@@ -38,9 +39,8 @@ public class ScheduledPreventConcurrencyAop implements MethodInterceptor, SmartL
     private final String uniqueId;
     private final ConcurrentHashMap.KeySetView<String, Boolean> keys = ConcurrentHashMap.newKeySet();
 
-    public ScheduledPreventConcurrencyAop(StringRedisTemplate stringRedisTemplate, Environment environment, ApplicationEventPublisher eventPublisher) {
+    public ScheduledPreventConcurrencyAop(StringRedisTemplate stringRedisTemplate, Environment environment) {
         this.stringRedisTemplate = stringRedisTemplate;
-        this.eventPublisher = eventPublisher;
         this.uniqueId = UUID.randomUUID().toString().replace("-", "");
         this.port = environment.getProperty("server.port");
     }
@@ -48,8 +48,6 @@ public class ScheduledPreventConcurrencyAop implements MethodInterceptor, SmartL
     private final StringRedisTemplate stringRedisTemplate;
 
     private final String port;
-
-    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     public Object invoke(MethodInvocation invocation) throws Throwable {
@@ -71,30 +69,40 @@ public class ScheduledPreventConcurrencyAop implements MethodInterceptor, SmartL
         if (!running) return null;
         var method = invocation.getMethod();
         if (concurrency) {
-            publishEvent(method);
-            return invocation.proceed();
+            return proceedWithAuthentication(invocation);
         }
         String key = "{dc:task}:" + method.getDeclaringClass().getSimpleName() + ":" + method.getName();
         keys.add(key);
         var str = stringRedisTemplate.opsForValue().get(key);
         if (str != null) {
             if (uniqueId.equals(str)) {
-                publishEvent(method);
-                return invocation.proceed();
+                return proceedWithAuthentication(invocation);
             }
             return null;
         }
         //获得指定时间内的执行权
         if (Boolean.TRUE.equals(stringRedisTemplate.opsForValue().setIfAbsent(key, uniqueId, seconds, TimeUnit.SECONDS))) {
-            publishEvent(method);
-            return invocation.proceed();
+            return proceedWithAuthentication(invocation);
         }
         return null;
     }
 
-    private void publishEvent(Method method) {
-        String localIpInfo = StringUtils.hasText(port) ? IPUtils.getLocalAddr() + ":" + port : IPUtils.getLocalAddr();
-        eventPublisher.publishEvent(new ScheduledHandleBeforeEvent(method, localIpInfo));
+    private String getTaskName(Method method) {
+        var localIpInfo = StringUtils.hasText(port) ? IPUtils.getLocalAddr() + ":" + port : IPUtils.getLocalAddr();
+        var name = localIpInfo + ":" + "task:" + method.getDeclaringClass().getSimpleName() + ":" + method.getName();
+        return name.substring(0, Math.min(name.length(), 64));
+    }
+
+    /**
+     * 以匿名认证信息绑定后执行任务方法
+     *
+     * @param invocation 方法调用
+     * @return 任务方法的返回值
+     * @throws Throwable 任务方法抛出的异常
+     */
+    private Object proceedWithAuthentication(MethodInvocation invocation) throws Throwable {
+        var method = invocation.getMethod();
+        return AuthenticationContext.callWith(Authentication.createAnonymous(getTaskName(method)), invocation::proceed);
     }
 
     @Override

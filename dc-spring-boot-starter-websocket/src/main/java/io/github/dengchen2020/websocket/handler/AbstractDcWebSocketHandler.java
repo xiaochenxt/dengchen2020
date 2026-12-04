@@ -1,6 +1,6 @@
 package io.github.dengchen2020.websocket.handler;
 
-import io.github.dengchen2020.core.security.principal.AnonymousAuthentication;
+import io.github.dengchen2020.core.security.principal.Authentication;
 import org.jspecify.annotations.NullMarked;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -68,7 +68,7 @@ public abstract class AbstractDcWebSocketHandler extends AbstractWebSocketHandle
             log.warn("连接关闭，原因是：{}，客户端：{}", status, session);
         }
         var principal = session.getPrincipal();
-        if (principal != null && !(principal instanceof AnonymousAuthentication)) offlineEvent(principal);
+        if (principal != null && !(principal instanceof Authentication authentication && authentication.anonymous())) offlineEvent(principal);
     }
 
     /**
@@ -102,7 +102,7 @@ public abstract class AbstractDcWebSocketHandler extends AbstractWebSocketHandle
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
         Principal principal = getClientInfo(session);
-        if (principal == null || principal instanceof AnonymousAuthentication) {
+        if (principal == null || (principal instanceof Authentication authentication && authentication.anonymous())) {
             CloseStatus status = CloseStatus.POLICY_VIOLATION.withReason("获取Token认证信息失败，请重新登录");
             onlineFailEvent(session, status);
             close(session, status);

@@ -3,7 +3,6 @@ package io.github.dengchen2020.security.config;
 import io.github.dengchen2020.security.authentication.filter.AuthenticationFilter;
 import io.github.dengchen2020.security.authentication.interceptor.AuthenticationInterceptor;
 import io.github.dengchen2020.security.authentication.token.TokenService;
-import io.github.dengchen2020.security.event.listener.SecurityScheduledTaskHandleListener;
 import io.github.dengchen2020.security.properties.SecurityProperties;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -51,11 +50,6 @@ public final class SecurityAutoConfiguration implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(new AuthenticationInterceptor())
                 .order(Ordered.HIGHEST_PRECEDENCE);
-    }
-
-    @Bean
-    SecurityScheduledTaskHandleListener securityScheduledTaskHandleListener(){
-        return new SecurityScheduledTaskHandleListener();
     }
 
 }

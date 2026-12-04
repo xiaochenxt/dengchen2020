@@ -1,6 +1,6 @@
 package io.github.dengchen2020.security.authentication.filter;
 
-import io.github.dengchen2020.core.security.context.SecurityContextHolder;
+import io.github.dengchen2020.core.security.principal.Authentication;
 import io.github.dengchen2020.core.web.mvc.StaticResourceServlet;
 import io.github.dengchen2020.security.authentication.interceptor.AuthenticationInterceptor;
 import io.github.dengchen2020.security.authentication.token.TokenService;
@@ -11,6 +11,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.util.StringUtils;
@@ -43,29 +44,24 @@ public class AuthenticationFilter extends OncePerRequestFilter {
 
     @Override
     protected void doFilterInternal(final HttpServletRequest request, final HttpServletResponse response, final FilterChain filterChain) throws IOException, ServletException {
+        var requestWrapper = new AuthenticationHttpServletRequestWrapper(request);
         try {
-            authenticate(request);
+            requestWrapper.setAuthentication(authenticate(request));
         } catch (SessionTimeOutException e) {
             request.setAttribute(AuthenticationInterceptor.EXCEPTION_MESSAGE, e.getMessage());
         } catch (Exception e) {
             if (log.isDebugEnabled()) log.debug("token读取异常：", e);
         } finally {
-            try {
-                filterChain.doFilter(new AuthenticationHttpServletRequestWrapper(request), response);
-            } finally {
-                SecurityContextHolder.clear();
-            }
+            filterChain.doFilter(requestWrapper, response);
         }
     }
 
-    protected void authenticate(HttpServletRequest request) {
+    protected @Nullable Authentication authenticate(HttpServletRequest request) {
         var token = tokenService.getToken(request);
         if (StringUtils.hasText(token)) {
-            var authentication = tokenService.readToken(token);
-            if (authentication != null) {
-                SecurityContextHolder.setAuthentication(authentication);
-            }
+            return tokenService.readToken(token);
         }
+        return null;
     }
 
 }

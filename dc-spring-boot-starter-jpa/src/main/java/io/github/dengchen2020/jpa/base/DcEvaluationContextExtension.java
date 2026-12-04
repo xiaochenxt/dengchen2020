@@ -1,6 +1,6 @@
 package io.github.dengchen2020.jpa.base;
 
-import io.github.dengchen2020.core.security.context.SecurityContextHolder;
+import io.github.dengchen2020.core.security.context.AuthenticationContext;
 import io.github.dengchen2020.core.security.principal.TenantInfo;
 import org.jspecify.annotations.NonNull;
 import org.springframework.data.spel.spi.EvaluationContextExtension;
@@ -17,7 +17,7 @@ public class DcEvaluationContextExtension implements EvaluationContextExtension 
     @Override
     public @NonNull Map<String, Object> getProperties() {
         Map<String, Object> properties = HashMap.newHashMap(2);
-        var authentication = SecurityContextHolder.getAuthentication();
+        var authentication = AuthenticationContext.get();
         if (authentication == null) {
             properties.put("userId", null);
         } else {
