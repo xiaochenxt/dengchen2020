@@ -85,14 +85,6 @@ public Result register() { ... }
 public Result login() { ... }
 ```
 
-或在 properties 中配置路径白名单：
-
-```properties
-dc.security.resource.permit-path[0]=/api/login
-dc.security.resource.permit-path[1]=/api/register
-dc.security.resource.permit-path[2]=/api/public/**
-```
-
 权限校验（需开启）：
 
 ```properties

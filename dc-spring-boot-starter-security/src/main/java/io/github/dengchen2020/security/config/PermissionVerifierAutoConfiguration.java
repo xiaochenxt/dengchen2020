@@ -5,14 +5,11 @@ import io.github.dengchen2020.security.authentication.token.AuthenticationConver
 import io.github.dengchen2020.security.permission.PermissionVerifyInterceptor;
 import io.github.dengchen2020.security.permission.PermissionVerifier;
 import io.github.dengchen2020.security.permission.SimplePermissionVerifier;
-import io.github.dengchen2020.security.properties.SecurityProperties;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
-import org.springframework.util.CollectionUtils;
-import org.springframework.web.servlet.config.annotation.InterceptorRegistration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
@@ -37,20 +34,16 @@ public final class PermissionVerifierAutoConfiguration {
     @Configuration(proxyBeanMethods = false)
     static final class InterceptorConfiguration implements WebMvcConfigurer {
 
-        private final SecurityProperties securityProperties;
-
         private final PermissionVerifier permissionVerifier;
 
-        InterceptorConfiguration(SecurityProperties securityProperties, PermissionVerifier permissionVerifier) {
-            this.securityProperties = securityProperties;
+        InterceptorConfiguration(PermissionVerifier permissionVerifier) {
             this.permissionVerifier = permissionVerifier;
         }
 
         @Override
         public void addInterceptors(InterceptorRegistry registry) {
-            InterceptorRegistration registration = registry.addInterceptor(new PermissionVerifyInterceptor(permissionVerifier))
+            registry.addInterceptor(new PermissionVerifyInterceptor(permissionVerifier))
                     .order(Ordered.HIGHEST_PRECEDENCE + 10);
-            if (!CollectionUtils.isEmpty(securityProperties.getResource().getPermitPath())) registration.excludePathPatterns(securityProperties.getResource().getPermitPath());
         }
 
     }

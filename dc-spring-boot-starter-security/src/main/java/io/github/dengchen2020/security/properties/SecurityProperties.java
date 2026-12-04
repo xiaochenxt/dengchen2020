@@ -6,8 +6,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * token配置信息
@@ -44,11 +42,6 @@ public class SecurityProperties {
     private SimpleToken simpleToken = new SimpleToken();
 
     /**
-     * 访问资源配置
-     */
-    private Resource resource = new Resource();
-
-    /**
      * 权限校验配置
      */
     private Permission permission = new Permission();
@@ -65,21 +58,6 @@ public class SecurityProperties {
 
     public void setTokenName(String tokenName) {
         this.tokenName = tokenName;
-    }
-
-    public static class Resource {
-        /**
-         * 无需Token认证的访问资源路径
-         */
-        private List<String> permitPath = new ArrayList<>();
-
-        public List<String> getPermitPath() {
-            return permitPath;
-        }
-
-        public void setPermitPath(List<String> permitPath) {
-            this.permitPath = permitPath;
-        }
     }
 
     public static class Permission {
@@ -298,14 +276,6 @@ public class SecurityProperties {
 
     public void setAuthenticationType(Class<? extends Authentication> authenticationType) {
         this.authenticationType = authenticationType;
-    }
-
-    public Resource getResource() {
-        return resource;
-    }
-
-    public void setResource(Resource resource) {
-        this.resource = resource;
     }
 
     public Permission getPermission() {

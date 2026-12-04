@@ -108,5 +108,5 @@ dc-spring-boot-starter-security/src/main/java/io/github/dengchen2020/security/
 
 1. 权限校验依赖认证信息，需先配置 Token 认证（JWT 或 Redis 有状态）
 2. 认证信息 Record 必须实现 `PermissionsInfo` 接口并返回权限集合
-3. 通过 `dc.security.resource.permit-path` 配置的白名单路径会跳过权限校验拦截器
+3. 标注 `@NoTokenRequired` 的接口为匿名认证，会跳过权限校验拦截器
 4. `@HasPermission` 的 `value` 为数组时，默认实现表示 **拥有其中任意一个** 权限即可（OR 关系）
