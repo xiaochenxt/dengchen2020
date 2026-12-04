@@ -2,9 +2,6 @@ package io.github.dengchen2020.core.properties;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-import java.util.HashSet;
-import java.util.Set;
-
 /**
  * ETag配置
  * @author xiaochen
@@ -27,11 +24,6 @@ public class DcETagProperties {
      */
     private boolean writeWeakETag = false;
 
-    /**
-     * 数据变化频繁且响应数据量巨大的请求可以不生成ETag
-     */
-    private Set<String> ignorePath = new HashSet<>();
-
     public boolean isEnabled() {
         return enabled;
     }
@@ -46,13 +38,5 @@ public class DcETagProperties {
 
     public void setWriteWeakETag(boolean writeWeakETag) {
         this.writeWeakETag = writeWeakETag;
-    }
-
-    public Set<String> getIgnorePath() {
-        return ignorePath;
-    }
-
-    public void setIgnorePath(Set<String> ignorePath) {
-        this.ignorePath = ignorePath;
     }
 }

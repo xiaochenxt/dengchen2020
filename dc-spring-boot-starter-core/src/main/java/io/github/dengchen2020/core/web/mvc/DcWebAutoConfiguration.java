@@ -150,7 +150,7 @@ public final class DcWebAutoConfiguration implements WebMvcConfigurer, Applicati
 
         @Bean
         FilterRegistrationBean<ShallowEtagHeaderFilter> etagFilterFilterRegistrationBean() {
-            ShallowEtagHeaderFilter filter = new DcShallowEtagHeaderFilter(properties.getIgnorePath().toArray(EMPTY_STRING_ARRAY));
+            ShallowEtagHeaderFilter filter = new DcShallowEtagHeaderFilter();
             if (properties.isWriteWeakETag()) filter.setWriteWeakETag(properties.isWriteWeakETag());
             FilterRegistrationBean<ShallowEtagHeaderFilter> filterRegistrationBean = new FilterRegistrationBean<>();
             filterRegistrationBean.setFilter(filter);
