@@ -5,7 +5,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
-import org.springframework.web.context.request.async.AsyncWebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 import java.time.Duration;
@@ -32,9 +31,9 @@ public abstract class ResponseUtils {
      * @param time 时间
      */
     public static void cache(Duration time) {
-        ServletRequestAttributes servletRequestAttributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+        var servletRequestAttributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
         if (servletRequestAttributes != null) {
-            HttpServletResponse response = servletRequestAttributes.getResponse();
+            var response = servletRequestAttributes.getResponse();
             if (response != null) {
                 response.setHeader(HttpHeaders.CACHE_CONTROL, "max-age=" + time.toSeconds() + ", must-revalidate, private");
             }
@@ -99,9 +98,9 @@ public abstract class ResponseUtils {
      * @param cookie {@link ResponseCookie}
      */
     public static void addCookie(ResponseCookie cookie) {
-        ServletRequestAttributes servletRequestAttributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+        var servletRequestAttributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
         if (servletRequestAttributes != null) {
-            HttpServletResponse response = servletRequestAttributes.getResponse();
+            var response = servletRequestAttributes.getResponse();
             if (response != null) {
                 response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
             }
@@ -118,11 +117,11 @@ public abstract class ResponseUtils {
      * @param path 有效路径
      */
     public static void addCorsSiteCookie(String name, String value, Duration maxAge, boolean secure, String domain, String path) {
-        ServletRequestAttributes servletRequestAttributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+        var servletRequestAttributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
         if (servletRequestAttributes != null) {
-            HttpServletResponse response = servletRequestAttributes.getResponse();
+            var response = servletRequestAttributes.getResponse();
             if (response != null) {
-                ResponseCookie.ResponseCookieBuilder cookie = ResponseCookie.from(name, value)
+                var cookie = ResponseCookie.from(name, value)
                         // .sameSite(Cookie.SameSite.NONE.attributeValue())
                         .secure(secure)
                         .httpOnly(true);
@@ -192,8 +191,9 @@ public abstract class ResponseUtils {
      * @return
      */
     public static StreamingResponseBody stream(StreamingResponseBody streamingResponseBody, Duration timeout) {
-        AsyncWebRequest request = RequestUtils.getAsyncManager().getAsyncWebRequest();
+        var request = RequestUtils.getAsyncManager().getAsyncWebRequest();
         request.setTimeout(timeout.toMillis());
+        getCurrentResponse().setHeader("X-Accel-Buffering","no"); // 避免nginx缓冲响应
         return streamingResponseBody;
     }
 
