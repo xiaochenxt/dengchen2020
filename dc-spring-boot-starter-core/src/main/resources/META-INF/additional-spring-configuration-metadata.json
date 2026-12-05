@@ -93,6 +93,11 @@
       "type": "java.lang.Boolean",
       "description": "是否在jsonb序列化时输出null值，默认为false.",
       "defaultValue": false
+    },{
+      "name": "dc.redis.connection.warm-up.enabled",
+      "type": "java.lang.Boolean",
+      "description": "是否对Redis连接进行异步预热，避免第一次访问时的延迟，默认为true.",
+      "defaultValue": true
     }
   ]
 }

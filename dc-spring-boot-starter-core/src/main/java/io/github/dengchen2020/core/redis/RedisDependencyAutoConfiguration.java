@@ -18,6 +18,7 @@ import org.springframework.boot.LazyInitializationExcludeFilter;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -54,6 +55,12 @@ import java.util.List;
 @ConditionalOnBean(RedisConnectionFactory.class)
 @Configuration(proxyBeanMethods = false)
 public final class RedisDependencyAutoConfiguration {
+
+    @ConditionalOnProperty(value = "dc.redis.connection.warm-up.enabled", havingValue = "true", matchIfMissing = true)
+    @Bean
+    static RedisConnectionWarmUp redisConnectionWarmUp() {
+        return new RedisConnectionWarmUp();
+    }
 
     @ConditionalOnMissingBean
     @Bean
