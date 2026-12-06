@@ -144,18 +144,18 @@ public @interface EnableDcJpaRepositories {
 
     /**
      * 配置在引导生命周期中初始化存储库的时间。{@link BootstrapMode#DEFAULT}
-     *（默认）表示预切初始化，但所有用 {@link Lazy} 注释的存储库接口除外，
+     * 表示预切初始化，但所有用 {@link Lazy} 注释的存储库接口除外，
      * {@link BootstrapMode#LAZY} 表示默认延迟，包括将延迟初始化代理注入客户端
      * bean，以便可以实例化这些 bean，但只会在第一次使用存储库时触发初始化（即
      * 方法调用）。这意味着当应用程序上下文具有
-     * 完成其引导。{@link BootstrapMode#DEFERRED} 与 {@link BootstrapMode#LAZY} 基本相同，
+     * 完成其引导。{@link BootstrapMode#DEFERRED}（默认） 与 {@link BootstrapMode#LAZY} 基本相同，
      * 但当应用程序上下文完成其引导时触发存储库初始化。
      *
      * @return
      * @since 2.1
      */
     @AliasFor(annotation = EnableJpaRepositories.class)
-    BootstrapMode bootstrapMode() default BootstrapMode.DEFAULT;
+    BootstrapMode bootstrapMode() default BootstrapMode.DEFERRED;
 
     /**
      * 配置用于在派生查询中转义通配符 {@literal _} 和 {@literal %} 的字符，并使用

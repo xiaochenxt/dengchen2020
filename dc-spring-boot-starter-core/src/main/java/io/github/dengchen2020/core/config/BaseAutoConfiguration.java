@@ -46,6 +46,8 @@ public final class BaseAutoConfiguration implements InitializingBean {
         var activeProfiles = environment.getActiveProfiles();
         if (environment.getProperty("dc.active-profiles.only-one", Boolean.class, true) && activeProfiles.length > 1)
             throw new IllegalStateException("存在多个激活的profile，为避免环境配置混乱导致运行时错误，请检查并优化配置，保持一个环境一个配置");
+        if (environment.getProperty("spring.main.lazy-initialization", Boolean.class, false))
+            throw new IllegalStateException("请关闭spring.main.lazy-initialization，该配置对应用启动速度几乎没有提升但却会带来大量不符合开发直觉的副作用和bug（也不利于AI开发），应针对耗时Bean单独使用background初始化");
     }
 
     @ConditionalOnClass(name = "org.apache.hc.client5.http.classic.HttpClient")

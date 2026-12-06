@@ -14,7 +14,6 @@ import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.beans.factory.config.BeanPostProcessor;
-import org.springframework.boot.LazyInitializationExcludeFilter;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -81,19 +80,6 @@ public final class RedisDependencyAutoConfiguration {
         redisTemplate.setDefaultSerializer(RedisSerializer.byteArray());
         redisTemplate.afterPropertiesSet();
         return new RedisMessagePublisher(redisTemplate, genericJackson2JsonRedisSerializerBuilder.build());
-    }
-
-    @Bean
-    static LazyInitializationExcludeFilter redisMessageListenerRegistrarLazyInitializationExcludeFilter() {
-        return (beanName, beanDefinition, beanType) -> {
-            for (Method m : beanType.getDeclaredMethods()) {
-                var redisListener = m.getAnnotation(RedisListener.class);
-                if (redisListener == null) continue;
-                if (m.getParameterCount() == 0 || !Modifier.isPublic(m.getModifiers())) continue;
-                return true;
-            }
-            return false;
-        };
     }
 
     @Bean
