@@ -1,10 +1,10 @@
 package io.github.dengchen2020.cache.caffeine;
 
-import io.github.dengchen2020.core.redis.annotation.RedisListener;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
+import org.springframework.data.redis.annotation.RedisListener;
 
 import static io.github.dengchen2020.cache.caffeine.CacheSyncParam.TYPE_CLEAR;
 import static io.github.dengchen2020.cache.caffeine.CacheSyncParam.TYPE_EVICT;

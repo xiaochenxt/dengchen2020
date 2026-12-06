@@ -13,6 +13,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.cache.CacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.data.redis.connection.MessageListener;
 
 /**
@@ -56,6 +57,7 @@ public final class CaffeineCacheAutoConfiguration {
     @Configuration(proxyBeanMethods = false)
     static final class CaffeineCacheSyncAutoConfiguration {
 
+        @Lazy(false)
         @ConditionalOnMissingBean
         @Bean
         CacheSyncMessageListener cacheSyncMessageListener(CacheManager cacheManager){

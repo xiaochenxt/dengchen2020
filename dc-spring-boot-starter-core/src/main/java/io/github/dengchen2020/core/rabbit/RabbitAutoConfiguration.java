@@ -4,12 +4,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.core.*;
-import org.springframework.amqp.rabbit.annotation.RabbitListener;
-import org.springframework.amqp.rabbit.connection.CachingConnectionFactory;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.amqp.rabbit.retry.MessageRecoverer;
 import org.springframework.amqp.support.converter.MessageConverter;
-import org.springframework.boot.LazyInitializationExcludeFilter;
 import org.springframework.boot.amqp.autoconfigure.RabbitTemplateCustomizer;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -19,7 +16,6 @@ import org.springframework.context.annotation.PropertySource;
 import org.springframework.core.task.VirtualThreadTaskExecutor;
 import org.springframework.util.CollectionUtils;
 
-import java.lang.reflect.Method;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
@@ -148,21 +144,6 @@ public final class RabbitAutoConfiguration {
         return BindingBuilder.bind(deadLetterQueue)
                 .to(deadLetterExchange)
                 .with(RabbitConstant.DEAD_LETTER_ROUTING_KEY);
-    }
-
-    /**
-     * 避免spring.main.lazy-initialization=true时的警告，详见：<a href="https://github.com/spring-projects/spring-amqp/issues/3251">When spring.main.lazy-initialization=true is enabled, warning logs appear during startup</a>
-     */
-    @Bean
-    static LazyInitializationExcludeFilter dcRabbitLazyInitializationExcludeFilter() {
-        return (beanName, beanDefinition, beanType) -> {
-            if (CachingConnectionFactory.class.isAssignableFrom(beanType)) return true;
-            if (beanType.isAnnotationPresent(RabbitListener.class)) return true;
-            for (Method method : beanType.getDeclaredMethods()) {
-                if (method.isAnnotationPresent(RabbitListener.class)) return true;
-            }
-            return false;
-        };
     }
 
     CustomExchange customExchange(String name, String exchangeType) {

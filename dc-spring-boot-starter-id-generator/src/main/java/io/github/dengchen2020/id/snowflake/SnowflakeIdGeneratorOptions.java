@@ -1,7 +1,6 @@
 package io.github.dengchen2020.id.snowflake;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.validation.annotation.Validated;
 
 import java.util.Objects;
 
@@ -11,7 +10,6 @@ import java.util.Objects;
  * @author xiaochen
  * @since 2024/7/2
  */
-@Validated
 @ConfigurationProperties(prefix = "dc.id.snowflake")
 public class SnowflakeIdGeneratorOptions {
 

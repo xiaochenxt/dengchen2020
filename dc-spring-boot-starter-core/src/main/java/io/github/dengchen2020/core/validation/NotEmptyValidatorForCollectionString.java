@@ -2,7 +2,6 @@ package io.github.dengchen2020.core.validation;
 
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
-import org.springframework.util.StringUtils;
 
 import java.util.Collection;
 
@@ -18,7 +17,7 @@ public class NotEmptyValidatorForCollectionString implements ConstraintValidator
     public boolean isValid(Collection<String> value, ConstraintValidatorContext context) {
         if (value == null || value.isEmpty()) return false;
         for (String s : value) {
-            if (!StringUtils.hasText(s)) return false;
+            if (s == null || s.isBlank()) return false;
         }
         return true;
     }

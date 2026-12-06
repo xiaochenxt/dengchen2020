@@ -1,10 +1,6 @@
 package io.github.dengchen2020.cache.properties;
 
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.Min;
-import org.hibernate.validator.constraints.time.DurationMin;
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.validation.annotation.Validated;
 
 import java.time.Duration;
 import java.util.HashMap;
@@ -15,14 +11,11 @@ import java.util.Map;
  * @author xiaochen
  * @since 2024/5/30
  */
-@Validated
 @ConfigurationProperties(prefix = "dc.cache")
 public class CacheSpecBuilder {
 
-    @Valid
     private Redis redis = new Redis();
 
-    @Valid
     private Caffeine caffeine = new Caffeine();
 
     public Caffeine getCaffeine() {
@@ -51,7 +44,6 @@ public class CacheSpecBuilder {
         /**
          * 多久后过期
          */
-        @DurationMin(seconds = 1)
         private Duration expireTime = Duration.ofSeconds(60);
 
         /**
@@ -113,13 +105,11 @@ public class CacheSpecBuilder {
         /**
          * 多久后过期
          */
-        @DurationMin(seconds = 1)
         private Duration expireTime = Duration.ofSeconds(60);
 
         /**
          * 最大缓存元素个数
          */
-        @Min(1)
         private int max = 200;
 
         /**

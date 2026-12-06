@@ -3,6 +3,7 @@ package io.github.dengchen2020.core.config;
 import io.github.dengchen2020.aot.DcHintsTrimmer;
 import io.github.dengchen2020.core.ai.EmbeddingService;
 import io.github.dengchen2020.core.utils.RestClientUtils;
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
@@ -10,9 +11,12 @@ import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.restclient.autoconfigure.RestClientBuilderConfigurer;
 import org.springframework.boot.thread.Threading;
+import org.springframework.context.ApplicationListener;
 import org.springframework.context.annotation.*;
+import org.springframework.core.NativeDetector;
 import org.springframework.core.env.Environment;
 import org.springframework.web.client.RestClient;
 
@@ -29,7 +33,7 @@ import java.nio.charset.StandardCharsets;
 @Lazy(false)
 @PropertySource("classpath:application-core.properties")
 @Configuration(proxyBeanMethods = false)
-public final class BaseAutoConfiguration implements InitializingBean {
+public final class BaseAutoConfiguration implements InitializingBean, ApplicationListener<ApplicationReadyEvent> {
 
     private static final Logger log = LoggerFactory.getLogger(BaseAutoConfiguration.class);
 
@@ -46,6 +50,13 @@ public final class BaseAutoConfiguration implements InitializingBean {
         var activeProfiles = environment.getActiveProfiles();
         if (environment.getProperty("dc.active-profiles.only-one", Boolean.class, true) && activeProfiles.length > 1)
             throw new IllegalStateException("存在多个激活的profile，为避免环境配置混乱导致运行时错误，请检查并优化配置，保持一个环境一个配置");
+        if (environment.getProperty("spring.main.lazy-initialization", Boolean.class, false))
+            throw new IllegalStateException("请关闭spring.main.lazy-initialization，该配置对应用启动速度几乎没有提升但却会带来大量不符合开发直觉的副作用和bug（也不利于AI开发），应针对耗时Bean单独使用background初始化");
+    }
+
+    @Override
+    public void onApplicationEvent(@NonNull ApplicationReadyEvent event) {
+        if (NativeDetector.inNativeImage()) System.gc();
     }
 
     @ConditionalOnClass(name = "org.apache.hc.client5.http.classic.HttpClient")
