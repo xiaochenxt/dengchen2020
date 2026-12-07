@@ -165,7 +165,9 @@ public abstract class QuerydslUtils {
         recordExpressionCache.clear();
     }
 
-    public static <T> QBean<T> bean(Class<? extends T> type, EntityPath<?> entityPath, Expression<?>... exprs) {
+    @SuppressWarnings("unchecked")
+    public static <T> FactoryExpression<T> bean(Class<? extends T> type, EntityPath<?> entityPath, Expression<?>... exprs) {
+        if (type.isRecord()) return (FactoryExpression<T>) record((Class<? extends Record>) type, entityPath, exprs);
         var setters = generateSetterExpressions(type, entityPath);
         if (exprs.length == 0) return Projections.bean(type, setters);
         if (setters.length == 0) return Projections.bean(type, exprs);
