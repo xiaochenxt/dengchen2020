@@ -1,8 +1,6 @@
 package io.github.dengchen2020.jpa.querydsl;
 
 import com.querydsl.core.types.*;
-import com.querydsl.core.types.dsl.Expressions;
-import com.querydsl.core.util.PrimitiveUtils;
 import org.jspecify.annotations.NullMarked;
 import org.springframework.cglib.core.ReflectUtils;
 import org.springframework.util.ConcurrentReferenceHashMap;
@@ -10,13 +8,13 @@ import org.springframework.util.ReflectionUtils;
 
 import java.beans.PropertyDescriptor;
 import java.lang.reflect.RecordComponent;
-import java.math.BigDecimal;
-import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentMap;
+
+import static io.github.dengchen2020.jpa.querydsl.QuerydslConstants.EMPTY_EXPRESSIONS;
 
 /**
  * Querydsl工具类
@@ -24,52 +22,9 @@ import java.util.concurrent.ConcurrentMap;
  * @since 2025/11/24
  */
 @NullMarked
-public abstract class QuerydslUtils {
+public final class QuerydslUtils {
 
     private QuerydslUtils() {}
-
-    public static final Predicate[] EMPTY_PREDICATE = new Predicate[0];
-    public static final Expression<?>[] EMPTY_EXPRESSIONS = new Expression[0];
-    public static final NullExpression<String> NULL_STRING = Expressions.nullExpression(String.class);
-    public static final NullExpression<Long> NULL_LONG = Expressions.nullExpression(Long.class);
-    public static final NullExpression<Integer> NULL_INTEGER = Expressions.nullExpression(Integer.class);
-    public static final NullExpression<Boolean> NULL_BOOLEAN = Expressions.nullExpression(Boolean.class);
-    public static final NullExpression<Double> NULL_DOUBLE = Expressions.nullExpression(Double.class);
-    public static final NullExpression<Float> NULL_FLOAT = Expressions.nullExpression(Float.class);
-    public static final NullExpression<Short> NULL_SHORT = Expressions.nullExpression(Short.class);
-    public static final NullExpression<Byte> NULL_BYTE = Expressions.nullExpression(Byte.class);
-    public static final NullExpression<Character> NULL_CHARACTER = Expressions.nullExpression(Character.class);
-    public static final NullExpression<Long> NULL_LONG_PRIMITIVE = Expressions.nullExpression(Long.TYPE);
-    public static final NullExpression<Integer> NULL_INTEGER_PRIMITIVE = Expressions.nullExpression(Integer.TYPE);
-    public static final NullExpression<Boolean> NULL_BOOLEAN_PRIMITIVE = Expressions.nullExpression(Boolean.TYPE);
-    public static final NullExpression<Double> NULL_DOUBLE_PRIMITIVE = Expressions.nullExpression(Double.TYPE);
-    public static final NullExpression<Float> NULL_FLOAT_PRIMITIVE = Expressions.nullExpression(Float.TYPE);
-    public static final NullExpression<Short> NULL_SHORT_PRIMITIVE = Expressions.nullExpression(Short.TYPE);
-    public static final NullExpression<Byte> NULL_BYTE_PRIMITIVE = Expressions.nullExpression(Byte.TYPE);
-    public static final NullExpression<Character> NULL_CHARACTER_PRIMITIVE = Expressions.nullExpression(Character.TYPE);
-    public static final NullExpression<BigDecimal> NULL_BIG_DECIMAL = Expressions.nullExpression(BigDecimal.class);
-    public static final NullExpression<BigInteger> NULL_BIG_INTEGER = Expressions.nullExpression(BigInteger.class);
-
-    private static final Map<Class<?>, NullExpression<?>> primitivesNullExpressions = new HashMap<>();
-
-    static {
-        primitivesNullExpressions.put(Long.class, NULL_LONG);
-        primitivesNullExpressions.put(Integer.class, NULL_INTEGER);
-        primitivesNullExpressions.put(Boolean.class, NULL_BOOLEAN);
-        primitivesNullExpressions.put(Double.class, NULL_DOUBLE);
-        primitivesNullExpressions.put(Float.class, NULL_FLOAT);
-        primitivesNullExpressions.put(Byte.class, NULL_BYTE);
-        primitivesNullExpressions.put(Short.class, NULL_SHORT);
-        primitivesNullExpressions.put(Character.class, NULL_CHARACTER);
-        primitivesNullExpressions.put(Long.TYPE, NULL_LONG_PRIMITIVE);
-        primitivesNullExpressions.put(Integer.TYPE, NULL_INTEGER_PRIMITIVE);
-        primitivesNullExpressions.put(Boolean.TYPE, NULL_BOOLEAN_PRIMITIVE);
-        primitivesNullExpressions.put(Double.TYPE, NULL_DOUBLE_PRIMITIVE);
-        primitivesNullExpressions.put(Float.TYPE, NULL_FLOAT_PRIMITIVE);
-        primitivesNullExpressions.put(Byte.TYPE, NULL_BYTE_PRIMITIVE);
-        primitivesNullExpressions.put(Short.TYPE, NULL_SHORT_PRIMITIVE);
-        primitivesNullExpressions.put(Character.TYPE, NULL_CHARACTER_PRIMITIVE);
-    }
 
     private record BeanCacheKey(EntityPath<?> entity, Class<?> type) {}
     private record RecordCacheKey(EntityPath<?> entity, Class<?> type, boolean missingFieldToNull) {}
@@ -125,20 +80,7 @@ public abstract class QuerydslUtils {
                 expressions.add(expression);
             } else {
                 if (missingFieldToNull) {
-                    var componentType = recordComponent.getType();
-                    if (componentType == String.class) {
-                        expressions.add(NULL_STRING);
-                    } else if (componentType.isPrimitive() || PrimitiveUtils.isWrapperType(componentType)) {
-                        expressions.add(primitivesNullExpressions.get(componentType));
-                    } else if (componentType == BigDecimal.class) {
-                        expressions.add(NULL_BIG_DECIMAL);
-                    } else if (componentType == BigInteger.class) {
-                        expressions.add(NULL_BIG_INTEGER);
-                    } else if (componentType == Object.class) {
-                        expressions.add(Expressions.nullExpression());
-                    } else {
-                        expressions.add(Expressions.nullExpression(componentType));
-                    }
+                    expressions.add(QuerydslConstants.nullExpression(recordComponent.getType()));
                 }
             }
         }
@@ -165,7 +107,7 @@ public abstract class QuerydslUtils {
         recordExpressionCache.clear();
     }
 
-    public static <T> QBean<T> bean(Class<? extends T> type, EntityPath<?> entityPath, Expression<?>... exprs) {
+    static <T> QBean<T> bean(Class<? extends T> type, EntityPath<?> entityPath, Expression<?>... exprs) {
         var setters = generateSetterExpressions(type, entityPath);
         if (exprs.length == 0) return Projections.bean(type, setters);
         if (setters.length == 0) return Projections.bean(type, exprs);
@@ -175,7 +117,7 @@ public abstract class QuerydslUtils {
         return Projections.bean(type, expressions);
     }
 
-    public static <T extends Record> ConstructorExpression<T> record(
+    static <T extends Record> ConstructorExpression<T> record(
             Class<? extends T> type, EntityPath<?> entityPath, Expression<?>... exprs) {
         if (exprs.length == 0) {
             var components = generateRecordConstructorExpressions(type, entityPath, true);

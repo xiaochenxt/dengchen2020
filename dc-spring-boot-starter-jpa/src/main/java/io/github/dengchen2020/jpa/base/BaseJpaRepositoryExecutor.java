@@ -15,10 +15,7 @@ import org.springframework.data.jpa.repository.support.SimpleJpaRepository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.function.BiConsumer;
 
 /**
@@ -153,7 +150,7 @@ public class BaseJpaRepositoryExecutor<T, ID> extends SimpleJpaRepository<T, ID>
     @Transactional(readOnly = true)
     @Override
     public List<T> selectInIdsForUpdateSkipLocked(ID... ids) {
-        return selectInIdsForUpdateSkipLocked(List.of(ids));
+        return selectInIdsForUpdateSkipLocked(Arrays.asList(ids));
     }
 
     @Override

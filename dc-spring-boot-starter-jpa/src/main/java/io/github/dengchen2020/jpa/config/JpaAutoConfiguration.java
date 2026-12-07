@@ -1,6 +1,7 @@
 package io.github.dengchen2020.jpa.config;
 
 import com.querydsl.sql.SQLTemplates;
+import io.github.dengchen2020.jpa.aot.QuerydslHintsTrimmer;
 import io.github.dengchen2020.jpa.base.DcEvaluationContextExtension;
 import io.github.dengchen2020.jpa.base.QuerydslJdbcRepositoryFragmentsContributor;
 import org.hibernate.cfg.AvailableSettings;
@@ -10,6 +11,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.hibernate.autoconfigure.HibernatePropertiesCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.ImportRuntimeHints;
 import org.springframework.core.env.Environment;
 
 import javax.sql.DataSource;
@@ -19,6 +21,7 @@ import javax.sql.DataSource;
  * @author xiaochen
  * @since 2024/6/3
  */
+@ImportRuntimeHints(QuerydslHintsTrimmer.class)
 @Configuration(proxyBeanMethods = false)
 public final class JpaAutoConfiguration {
 

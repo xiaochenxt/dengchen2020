@@ -1,7 +1,5 @@
 package io.github.dengchen2020.jpa.aot;
 
-import com.querydsl.core.types.dsl.PathBuilder;
-import com.querydsl.jpa.impl.JPAQuery;
 import io.github.dengchen2020.aot.utils.AotUtils;
 import io.github.dengchen2020.jpa.base.BaseJpaRepositoryExecutor;
 import io.github.dengchen2020.jpa.base.QuerydslJdbcRepositoryExecutor;
@@ -20,7 +18,6 @@ public class JpaRuntimeHintsRegistrar implements RuntimeHintsRegistrar {
     @Override
     public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
         AotUtils aotUtils = new AotUtils(hints, classLoader);
-        aotUtils.registerReflection(builder -> builder.withMembers(MemberCategory.INVOKE_DECLARED_CONSTRUCTORS), PathBuilder.class, JPAQuery.class);
         aotUtils.registerReflection(builder -> builder.withMembers(MemberCategory.INVOKE_PUBLIC_METHODS), BaseJpaRepositoryExecutor.class, QuerydslJpaRepositoryExecutor.class);
         if (aotUtils.isPresent("com.querydsl.sql.SQLTemplates")) {
             aotUtils.registerReflection(QuerydslJdbcRepositoryExecutor .class);

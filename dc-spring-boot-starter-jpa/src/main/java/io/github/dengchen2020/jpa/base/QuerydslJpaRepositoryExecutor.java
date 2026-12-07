@@ -15,7 +15,7 @@ import com.querydsl.jpa.impl.JPAQuery;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import io.github.dengchen2020.core.jdbc.Page;
 import io.github.dengchen2020.core.jdbc.SimplePage;
-import io.github.dengchen2020.jpa.querydsl.QuerydslUtils;
+import io.github.dengchen2020.jpa.querydsl.DcProjections;
 import jakarta.persistence.EntityManager;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -98,12 +98,12 @@ public class QuerydslJpaRepositoryExecutor<T> implements QuerydslJpaRepository<T
 
     @Override
     public <R> JPAQuery<R> selectBean(Class<? extends R> type, Expression<?>... exprs) {
-        return select(QuerydslUtils.bean(type, path, exprs));
+        return select(DcProjections.bean(type, path, exprs));
     }
 
     @Override
     public <R extends Record> JPAQuery<R> selectRecord(Class<? extends R> type, Expression<?>... exprs) {
-        return select(QuerydslUtils.record(type, path, exprs));
+        return select(DcProjections.record(type, path, exprs));
     }
 
     @Transactional

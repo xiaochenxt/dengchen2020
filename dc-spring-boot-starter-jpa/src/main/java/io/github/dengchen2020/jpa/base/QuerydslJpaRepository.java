@@ -5,14 +5,14 @@ import com.querydsl.core.dml.UpdateClause;
 import com.querydsl.core.types.EntityPath;
 import com.querydsl.core.types.Expression;
 import com.querydsl.core.types.Predicate;
-import com.querydsl.core.types.Projections;
 import com.querydsl.core.types.dsl.PathBuilder;
 import com.querydsl.jpa.impl.JPAQuery;
+import io.github.dengchen2020.jpa.querydsl.DcProjections;
 import org.jspecify.annotations.NullMarked;
 
 import java.util.function.Consumer;
 
-import static io.github.dengchen2020.jpa.querydsl.QuerydslUtils.EMPTY_PREDICATE;
+import static io.github.dengchen2020.jpa.querydsl.QuerydslConstants.EMPTY_PREDICATE;
 
 /**
  * <p>
@@ -76,7 +76,7 @@ public interface QuerydslJpaRepository<T> {
      * @return {@link JPAQuery<R>}
      */
     default <R> JPAQuery<R> selectConstructor(Class<? extends R> type, Expression<?>... exprs) {
-        return select(Projections.constructor(type, exprs));
+        return select(DcProjections.constructor(type, exprs));
     }
 
     /**
