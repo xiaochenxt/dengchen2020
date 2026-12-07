@@ -52,7 +52,7 @@ public class DcCorsProperties {
     private List<String> exposedHeaders;
 
     /**
-     * 是否支持浏览器自动附带的用户凭据，如cookie、HTTP认证，默认不开启，即不发送Access-Control-Allow-Credentials响应头
+     * 是否支持浏览器自动附带的用户凭据，如cookie、HTTP认证，默认不开启（注意：此时如果axios配置了withCredentials: true会显示跨域，需移除），即不发送Access-Control-Allow-Credentials响应头
      */
     private Boolean allowCredentials;
 
