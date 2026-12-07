@@ -13,7 +13,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.util.List;
+import java.util.Arrays;
 
 /**
  * Json值
@@ -24,7 +24,7 @@ import java.util.List;
 public class JsonValueTemplate extends StringTemplate {
 
     public JsonValueTemplate(String template, Object... args) {
-        super(TemplateFactory.DEFAULT.create(template), List.of(args));
+        super(TemplateFactory.DEFAULT.create(template), Arrays.asList(args));
     }
 
     @Override

@@ -48,6 +48,7 @@ import org.springframework.web.servlet.resource.EncodedResourceResolver;
 import org.springframework.web.servlet.resource.ResourceHandlerUtils;
 
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -198,7 +199,7 @@ public final class DcWebAutoConfiguration implements WebMvcConfigurer, Applicati
         if (resources.getChain().isCompressed()) {
             var contentCodings = environment.getProperty("dc.static.resource-content-codings", String[].class, new String[]{"gzip"});
             var encodedResourceResolver = new EncodedResourceResolver();
-            encodedResourceResolver.setContentCodings(List.of(contentCodings));
+            encodedResourceResolver.setContentCodings(Arrays.asList(contentCodings));
             resourceChainRegistration.addResolver(encodedResourceResolver);
         }
     }
