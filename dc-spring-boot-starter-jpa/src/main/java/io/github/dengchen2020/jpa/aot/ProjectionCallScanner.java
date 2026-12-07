@@ -35,7 +35,13 @@ import java.util.Set;
 @NullMarked
 final class ProjectionCallScanner {
 
-    private static final Set<String> SELECT_METHODS = Set.of("selectBean", "selectRecord", "selectConstructor");
+    static final String SELECT_BEAN = "selectBean";
+
+    static final String SELECT_RECORD = "selectRecord";
+
+    static final String SELECT_CONSTRUCTOR = "selectConstructor";
+
+    private static final Set<String> SELECT_METHODS = Set.of(SELECT_BEAN, SELECT_RECORD, SELECT_CONSTRUCTOR);
 
     private static final String SELECT_DESCRIPTOR = "(Ljava/lang/Class;[Lcom/querydsl/core/types/Expression;)";
 

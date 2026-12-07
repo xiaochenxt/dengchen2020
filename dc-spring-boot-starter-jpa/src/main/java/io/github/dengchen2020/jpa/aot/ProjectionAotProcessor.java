@@ -73,10 +73,14 @@ public class ProjectionAotProcessor implements BeanFactoryInitializationAotProce
             }
             var type = load(call.projectionType(), classLoader);
             if (type == null) continue;
+            if (ProjectionCallScanner.SELECT_BEAN.equals(call.method()) && type.isRecord()) {
+                throw new IllegalStateException("投影类型是 record，应使用 selectRecord：" + call.source()
+                        + " -> " + call.owner() + "." + call.method() + "(" + type.getName() + ".class)");
+            }
             var descriptor = ProjectionDescriptor.of(type);
             if (descriptor == null) continue;
             creators.put(type, descriptor);
-            if ("selectConstructor".equals(call.method())) continue;
+            if (ProjectionCallScanner.SELECT_CONSTRUCTOR.equals(call.method())) continue;
             var qType = qType(call.owner(), classLoader);
             if (qType != null) plans.computeIfAbsent(type, unused -> new LinkedHashMap<>()).putIfAbsent(qType, descriptor);
         }
