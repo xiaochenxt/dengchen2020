@@ -7,7 +7,7 @@ import com.querydsl.core.types.dsl.Expressions;
 import io.github.dengchen2020.core.utils.JsonUtils;
 import org.jspecify.annotations.NullMarked;
 
-import java.util.List;
+import java.util.Arrays;
 
 /**
  * jsonb查询
@@ -18,7 +18,7 @@ import java.util.List;
 public sealed abstract class AbstractJsonbTemplate extends DslTemplate<String> permits JsonbObjectTemplate, JsonbArrayTemplate {
 
     protected AbstractJsonbTemplate(String template, Object... args) {
-        super(String.class, TemplateFactory.DEFAULT.create(template), List.of(args));
+        super(String.class, TemplateFactory.DEFAULT.create(template), Arrays.asList(args));
     }
 
     /**
