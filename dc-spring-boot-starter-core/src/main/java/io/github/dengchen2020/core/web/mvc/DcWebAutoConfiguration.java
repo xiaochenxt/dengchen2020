@@ -114,8 +114,6 @@ public final class DcWebAutoConfiguration implements WebMvcConfigurer, Applicati
         }
         if (builder.getAllowCredentials() != null) {
             config.setAllowCredentials(builder.getAllowCredentials());
-        } else {
-            config.setAllowCredentials(true);
         }
         if (builder.getAllowPrivateNetwork() != null) {
             config.setAllowPrivateNetwork(builder.getAllowPrivateNetwork());
@@ -125,7 +123,7 @@ public final class DcWebAutoConfiguration implements WebMvcConfigurer, Applicati
         if (builder.getMaxAge() != null) {
             config.setMaxAge(builder.getMaxAge());
         } else {
-            config.setMaxAge(Duration.ofDays(30));
+            config.setMaxAge(Duration.ofHours(1));
         }
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);

@@ -52,7 +52,7 @@ public class DcCorsProperties {
     private List<String> exposedHeaders;
 
     /**
-     * 是否支持用户凭据，如cookie，token，默认：true
+     * 是否支持浏览器自动附带的用户凭据，如cookie、HTTP认证，默认不开启，即不发送Access-Control-Allow-Credentials响应头
      */
     private Boolean allowCredentials;
 
@@ -63,7 +63,7 @@ public class DcCorsProperties {
     private Boolean allowPrivateNetwork;
 
     /**
-     * 配置客户端可以缓存预检请求的响应的时间长度（作为持续时间）
+     * 配置客户端可以缓存预检请求的响应的时间长度（作为持续时间），默认：1小时
      */
     private Duration maxAge;
 
