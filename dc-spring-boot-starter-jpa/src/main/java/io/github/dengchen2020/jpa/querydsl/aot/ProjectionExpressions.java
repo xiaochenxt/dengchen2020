@@ -1,9 +1,12 @@
 package io.github.dengchen2020.jpa.querydsl.aot;
 
 import com.querydsl.core.types.*;
+import com.querydsl.core.util.PrimitiveUtils;
 import io.github.dengchen2020.jpa.querydsl.QuerydslConstants;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+
+import java.util.Arrays;
 
 /**
  * dc QueryDSL 投影表达式构建。
@@ -83,7 +86,7 @@ public final class ProjectionExpressions {
 
     /**
      * 创建构造器投影
-     * <p>投影参数与表达式按位置一一对应，表达式由调用方给出</p>
+     * <p>按表达式的个数、类型与顺序匹配构造器，与 {@code ConstructorExpression} 的构造器解析规则一致</p>
      *
      * @param creator 投影工厂
      * @param exprs 投影表达式
@@ -91,12 +94,28 @@ public final class ProjectionExpressions {
      * @return 投影表达式
      */
     public static <T> FactoryExpression<T> constructor(ProjectionCreator<T> creator, Expression<?>... exprs) {
-        var names = creator.names();
-        if (exprs.length != names.length) {
-            throw new IllegalArgumentException("构造器投影参数数量不匹配：" + creator.type().getName()
-                    + "，需要 " + names.length + " 个，实际 " + exprs.length + " 个");
+        var constructors = creator.constructors();
+        for (var i = 0; i < constructors.length; i++) {
+            if (matches(constructors[i], exprs)) {
+                return new ProjectionExpression<>(creator, exprs, null, exprs.length, i);
+            }
         }
-        return new ProjectionExpression<>(creator, exprs, null);
+        var types = new String[exprs.length];
+        for (var i = 0; i < exprs.length; i++) types[i] = exprs[i].getType().getName();
+        throw new IllegalArgumentException("没有匹配的构造器：" + creator.type().getName() + "，表达式类型：" + Arrays.toString(types));
+    }
+
+    private static boolean matches(Class<?>[] parameters, Expression<?>[] exprs) {
+        if (parameters.length != exprs.length) return false;
+        for (var i = 0; i < parameters.length; i++) {
+            if (!normalize(parameters[i]).isAssignableFrom(normalize(exprs[i].getType()))) return false;
+        }
+        return true;
+    }
+
+    private static Class<?> normalize(Class<?> type) {
+        var component = type.isArray() ? type.getComponentType() : type;
+        return PrimitiveUtils.wrap(component);
     }
 
     private static <T> FactoryExpression<T> projection(ProjectionCreator<T> creator, @Nullable Expression<?>[] slots,
@@ -107,7 +126,7 @@ public final class ProjectionExpressions {
             throw new IllegalArgumentException("投影工厂参数定义不一致：" + creator.type().getName());
         }
         if (extra.length == 0 && filled(slots)) {
-            return new ProjectionExpression<>(creator, slots, null);
+            return new ProjectionExpression<>(creator, slots, null, names.length, 0);
         }
         var used = extra.length == 0 ? NO_EXTRA : new boolean[extra.length];
         if (!creator.isRecord()) bindByName(names, slots, extra, used);
@@ -133,8 +152,8 @@ public final class ProjectionExpressions {
         for (var slot : slots) if (slot != null) size++;
         var unused = 0;
         for (var i = 0; i < extra.length; i++) if (!used[i]) unused++;
-        if (size == names.length && unused == 0) return new ProjectionExpression<>(creator, slots, null);
-        if (size == 0 && unused == 0) return new ProjectionExpression<>(creator, NO_ARGS, NO_POSITIONS);
+        if (size == names.length && unused == 0) return new ProjectionExpression<>(creator, slots, null, names.length, 0);
+        if (size == 0 && unused == 0) return new ProjectionExpression<>(creator, NO_ARGS, NO_POSITIONS, names.length, 0);
         var args = new Expression<?>[size + unused];
         var positions = new int[size + unused];
         var index = 0;
@@ -149,7 +168,7 @@ public final class ProjectionExpressions {
             args[index] = extra[i];
             positions[index++] = -1;
         }
-        return new ProjectionExpression<>(creator, args, positions);
+        return new ProjectionExpression<>(creator, args, positions, names.length, 0);
     }
 
     private static boolean filled(@Nullable Expression<?>[] slots) {

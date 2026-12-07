@@ -159,7 +159,42 @@ final class ProjectionSourceGenerator {
             }
             source.append(");\n");
         }
-        source.append("    }\n}\n");
+        source.append("    }\n");
+        if (descriptor.kind() == ProjectionDescriptor.Kind.CONSTRUCTOR) {
+            var constructors = descriptor.constructors();
+            source.append("\n    private static final Class<?>[][] CONSTRUCTORS = {");
+            for (var i = 0; i < constructors.size(); i++) {
+                if (i > 0) source.append(", ");
+                source.append("{");
+                var parameters = constructors.get(i);
+                for (var j = 0; j < parameters.size(); j++) {
+                    if (j > 0) source.append(", ");
+                    source.append(classLiteral(parameters.get(j).type()));
+                }
+                source.append("}");
+            }
+            source.append("};\n\n")
+                    .append("    @Override\n")
+                    .append("    public Class<?>[][] constructors() {\n")
+                    .append("        return CONSTRUCTORS;\n")
+                    .append("    }\n\n")
+                    .append("    @Override\n")
+                    .append("    public ").append(typeName).append(" create(Object[] values, int constructor) {\n")
+                    .append("        return switch (constructor) {\n");
+            for (var i = 0; i < constructors.size(); i++) {
+                var parameters = constructors.get(i);
+                source.append("            case ").append(i).append(" -> new ").append(typeName).append("(");
+                for (var j = 0; j < parameters.size(); j++) {
+                    if (j > 0) source.append(", ");
+                    source.append(nullSafeCast(parameters.get(j).type(), "values[" + j + "]"));
+                }
+                source.append(");\n");
+            }
+            source.append("            default -> throw new IllegalArgumentException(\"未知的构造器下标：\" + constructor);\n")
+                    .append("        };\n")
+                    .append("    }\n");
+        }
+        source.append("}\n");
         return source.toString();
     }
 

@@ -77,8 +77,15 @@ public class ProjectionAotProcessor implements BeanFactoryInitializationAotProce
                 throw new IllegalStateException("投影类型是 record，应使用 selectRecord：" + call.source()
                         + " -> " + call.owner() + "." + call.method() + "(" + type.getName() + ".class)");
             }
-            var descriptor = ProjectionDescriptor.of(type);
+            var descriptor = ProjectionCallScanner.SELECT_CONSTRUCTOR.equals(call.method())
+                    ? ProjectionDescriptor.constructor(type)
+                    : ProjectionDescriptor.of(type);
             if (descriptor == null) continue;
+            var existing = creators.get(type);
+            if (existing != null && existing.kind() != descriptor.kind()) {
+                throw new IllegalStateException("投影类型 " + type.getName() + " 不能同时用于 " + existing.kind()
+                        + " 与 " + descriptor.kind() + " 投影：" + call.source());
+            }
             creators.put(type, descriptor);
             if (ProjectionCallScanner.SELECT_CONSTRUCTOR.equals(call.method())) continue;
             var qType = qType(call.owner(), classLoader);

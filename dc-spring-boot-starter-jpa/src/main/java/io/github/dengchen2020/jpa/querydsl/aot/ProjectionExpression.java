@@ -34,12 +34,19 @@ final class ProjectionExpression<T> extends FactoryExpressionBase<T> {
      */
     private final int slotCount;
 
-    ProjectionExpression(ProjectionCreator<T> creator, @Nullable Expression<?>[] args, int @Nullable [] positions) {
+    /**
+     * {@link ProjectionCreator#constructors()} 中的下标，只有构造器投影会是非 0
+     */
+    private final int constructor;
+
+    ProjectionExpression(ProjectionCreator<T> creator, @Nullable Expression<?>[] args, int @Nullable [] positions,
+                         int slotCount, int constructor) {
         super(creator.type());
         this.creator = creator;
         this.args = Arrays.asList(args);
         this.positions = positions;
-        this.slotCount = creator.names().length;
+        this.slotCount = slotCount;
+        this.constructor = constructor;
     }
 
     @Override
@@ -54,7 +61,7 @@ final class ProjectionExpression<T> extends FactoryExpressionBase<T> {
             if (a.length != slotCount) {
                 throw new IllegalArgumentException("投影参数数量不匹配：" + creator.type().getName());
             }
-            return creator.create(a);
+            return constructor == 0 ? creator.create(a) : creator.create(a, constructor);
         }
         if (a.length != positions.length) {
             throw new IllegalArgumentException("投影参数数量不匹配：" + creator.type().getName());
@@ -64,7 +71,7 @@ final class ProjectionExpression<T> extends FactoryExpressionBase<T> {
             var position = positions[i];
             if (position >= 0) values[position] = a[i];
         }
-        return creator.create(values);
+        return constructor == 0 ? creator.create(values) : creator.create(values, constructor);
     }
 
     @Override

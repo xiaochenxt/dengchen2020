@@ -52,4 +52,25 @@ public interface ProjectionCreator<T> {
      * @return 投影对象
      */
     T create(@Nullable Object[] values);
+
+    /**
+     * 可用构造器的参数类型，每个元素是一个构造器的参数类型数组
+     * <p>只有构造器投影会生成多个，其余默认只有与 {@link #types()} 一致的单个构造器</p>
+     *
+     * @return 构造器参数类型
+     */
+    default Class<?>[][] constructors() {
+        return new Class<?>[][]{types()};
+    }
+
+    /**
+     * 按指定构造器创建投影对象
+     *
+     * @param values 参数值，顺序与该构造器的参数一致
+     * @param constructor {@link #constructors()} 中的下标
+     * @return 投影对象
+     */
+    default T create(@Nullable Object[] values, int constructor) {
+        return create(values);
+    }
 }

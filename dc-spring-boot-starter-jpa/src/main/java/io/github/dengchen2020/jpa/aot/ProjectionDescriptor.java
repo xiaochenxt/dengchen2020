@@ -9,6 +9,7 @@ import java.beans.PropertyDescriptor;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 
@@ -32,7 +33,11 @@ final class ProjectionDescriptor {
         /**
          * JavaBean，通过无参构造器与 setter 装配
          */
-        BEAN
+        BEAN,
+        /**
+         * 构造器投影，为每个同包可见的构造器生成分支，运行期按表达式类型匹配
+         */
+        CONSTRUCTOR
     }
 
     /**
@@ -49,12 +54,12 @@ final class ProjectionDescriptor {
 
     private final Kind kind;
 
-    private final List<Component> components;
+    private final List<List<Component>> constructors;
 
-    private ProjectionDescriptor(Class<?> type, Kind kind, List<Component> components) {
+    private ProjectionDescriptor(Class<?> type, Kind kind, List<List<Component>> constructors) {
         this.type = type;
         this.kind = kind;
-        this.components = components;
+        this.constructors = constructors;
     }
 
     /**
@@ -66,6 +71,29 @@ final class ProjectionDescriptor {
     static @Nullable ProjectionDescriptor of(Class<?> type) {
         if (unsupported(type)) return null;
         return type.isRecord() ? record(type) : bean(type);
+    }
+
+    /**
+     * 描述构造器投影类型，收集所有同包可见构造器的参数，运行期按表达式类型匹配，无法生成时返回 {@code null}
+     *
+     * @param type 投影类型
+     * @return 投影类型信息
+     */
+    static @Nullable ProjectionDescriptor constructor(Class<?> type) {
+        if (unsupported(type)) return null;
+        var constructors = new ArrayList<List<Component>>();
+        for (var constructor : type.getDeclaredConstructors()) {
+            if (constructor.isSynthetic() || Modifier.isPrivate(constructor.getModifiers())) continue;
+            var parameters = constructor.getParameters();
+            var components = new ArrayList<Component>(parameters.length);
+            for (var parameter : parameters) {
+                components.add(new Component(parameter.getName(), parameter.getType(), null));
+            }
+            constructors.add(List.copyOf(components));
+        }
+        if (constructors.isEmpty()) return null;
+        constructors.sort(Comparator.<List<Component>>comparingInt(List::size).reversed());
+        return new ProjectionDescriptor(type, Kind.CONSTRUCTOR, List.copyOf(constructors));
     }
 
     Class<?> type() {
@@ -80,8 +108,18 @@ final class ProjectionDescriptor {
         return kind == Kind.RECORD;
     }
 
+    /**
+     * 参数最多的构造器（或 record 组件、JavaBean 属性）
+     */
     List<Component> components() {
-        return components;
+        return constructors.getFirst();
+    }
+
+    /**
+     * 全部构造器的参数，record 与 JavaBean 只有一个
+     */
+    List<List<Component>> constructors() {
+        return constructors;
     }
 
     /**
@@ -101,12 +139,12 @@ final class ProjectionDescriptor {
         for (var recordComponent : recordComponents) {
             components.add(new Component(recordComponent.getName(), recordComponent.getType(), null));
         }
-        return new ProjectionDescriptor(type, Kind.RECORD, List.copyOf(components));
+        return new ProjectionDescriptor(type, Kind.RECORD, List.of(List.copyOf(components)));
     }
 
     private static @Nullable ProjectionDescriptor bean(Class<?> type) {
         try {
-            if (!Modifier.isPublic(type.getDeclaredConstructor().getModifiers())) return null;
+            if (Modifier.isPrivate(type.getDeclaredConstructor().getModifiers())) return null;
         } catch (NoSuchMethodException e) {
             return null;
         }
@@ -123,6 +161,6 @@ final class ProjectionDescriptor {
             components.putIfAbsent(descriptor.getName(),
                     new Component(descriptor.getName(), setter.getParameterTypes()[0], setter));
         }
-        return new ProjectionDescriptor(type, Kind.BEAN, List.copyOf(components.values()));
+        return new ProjectionDescriptor(type, Kind.BEAN, List.of(List.copyOf(components.values())));
     }
 }
