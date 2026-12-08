@@ -48,7 +48,7 @@ final class BindingResolver {
     private static void resolveSource(CallSite call, String descriptor, ClassLoader loader, Set<Class<?>> types,
                                       String label) {
         if (BindingCallScanner.UNRESOLVED.equals(descriptor)) {
-            throw unresolved(call, label, "序列化源类型无法静态确定，Supplier 必须是就地 lambda 且返回实际类型（如 () -> user）");
+            throw unresolved(call, label, "序列化源类型无法静态确定，必须使用可静态推断的实际类型（如 () -> user、具体类型的形参或局部变量）");
         }
         var type = elementType(Type.getType(descriptor));
         if (type == null) return; // 基本类型由 Jackson 内建处理
@@ -203,6 +203,7 @@ final class BindingResolver {
             var hints = context.getRuntimeHints().reflection();
             for (var type : types) {
                 AotUtils.REGISTRAR.registerReflectionHints(hints, type);
+                log.info("register reflection hint: {}", type);
             }
         };
     }

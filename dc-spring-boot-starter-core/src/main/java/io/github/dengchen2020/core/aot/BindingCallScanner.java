@@ -133,10 +133,11 @@ final class BindingCallScanner {
         private final String location;
         private final List<CallSite> calls;
         private final Map<String, List<Rule>> rules;
-        private final Map<Integer, Value> parameters;
         private final Map<Integer, Value> locals = new HashMap<>();
+        private final Set<Integer> assigned = new HashSet<>();
         private final List<Runnable> instructions = new ArrayList<>();
-        private final Set<Label> boundaries = new HashSet<>();
+        private final Set<Label> branchTargets = new HashSet<>();
+        private final Set<Label> tryBoundaries = new HashSet<>();
         // 按 JVM 槽位跟踪，long/double 占两个未知槽，DUP 系列按槽位重排。
         private final List<Value> stack = new ArrayList<>();
         private int line;
@@ -147,8 +148,7 @@ final class BindingCallScanner {
             this.location = location;
             this.calls = calls;
             this.rules = rules;
-            this.parameters = initializeParameters(owner, access, descriptor);
-            this.locals.putAll(parameters);
+            this.locals.putAll(initializeParameters(owner, access, descriptor));
         }
 
         private static Map<Integer, Value> initializeParameters(String owner, int access, String descriptor) {
@@ -206,12 +206,20 @@ final class BindingCallScanner {
         }
 
         /**
-         * 基本块边界：清空栈，局部变量回到方法参数初始状态，避免跨分支误解析。
+         * 路径分叉：栈失效，已发生的赋值视为已提交。
          */
-        private void clearBlock() {
+        private void branch() {
             stack.clear();
-            locals.clear();
-            locals.putAll(parameters);
+            assigned.clear();
+        }
+
+        /**
+         * 分支汇合点：清栈，并失效自分叉以来在分支内赋值的局部变量，避免把某条路径的赋值当成所有路径的结果。
+         */
+        private void branchTarget() {
+            stack.clear();
+            for (var slot : assigned) locals.put(slot, Value.UNKNOWN);
+            assigned.clear();
         }
 
         @Override
@@ -221,34 +229,42 @@ final class BindingCallScanner {
 
         @Override
         public void visitLabel(Label label) {
-            instructions.add(() -> { if (boundaries.contains(label)) clearBlock(); });
+            instructions.add(() -> {
+                if (branchTargets.contains(label)) branchTarget();
+                else if (tryBoundaries.contains(label)) stack.clear();
+            });
         }
 
         @Override
         public void visitTryCatchBlock(Label start, Label end, Label handler, @Nullable String type) {
-            boundaries.add(start);
-            boundaries.add(end);
-            boundaries.add(handler);
+            // try 边界只清栈，异常路径下未完成的赋值按最后一次赋值近似。
+            tryBoundaries.add(start);
+            tryBoundaries.add(end);
+            tryBoundaries.add(handler);
         }
 
         @Override
         public void visitJumpInsn(int opcode, Label label) {
-            boundaries.add(label);
-            instructions.add(this::clearBlock);
+            branchTargets.add(label);
+            if (opcode == Opcodes.GOTO || opcode == Opcodes.JSR) {
+                instructions.add(stack::clear);
+            } else {
+                instructions.add(this::branch);
+            }
         }
 
         @Override
         public void visitTableSwitchInsn(int min, int max, Label dflt, Label... labels) {
-            boundaries.add(dflt);
-            boundaries.addAll(List.of(labels));
-            instructions.add(this::clearBlock);
+            branchTargets.add(dflt);
+            branchTargets.addAll(List.of(labels));
+            instructions.add(this::branch);
         }
 
         @Override
         public void visitLookupSwitchInsn(Label dflt, int[] keys, Label[] labels) {
-            boundaries.add(dflt);
-            boundaries.addAll(List.of(labels));
-            instructions.add(this::clearBlock);
+            branchTargets.add(dflt);
+            branchTargets.addAll(List.of(labels));
+            instructions.add(this::branch);
         }
 
         @Override
@@ -258,10 +274,13 @@ final class BindingCallScanner {
                     case Opcodes.ALOAD -> stack.add(locals.getOrDefault(varIndex, Value.UNKNOWN));
                     case Opcodes.ILOAD, Opcodes.FLOAD -> push(1);
                     case Opcodes.LLOAD, Opcodes.DLOAD -> push(2);
-                    case Opcodes.ASTORE -> locals.put(varIndex, pop());
+                    case Opcodes.ASTORE -> {
+                        locals.put(varIndex, pop());
+                        assigned.add(varIndex);
+                    }
                     case Opcodes.ISTORE, Opcodes.FSTORE -> pop(1);
                     case Opcodes.LSTORE, Opcodes.DSTORE -> pop(2);
-                    default -> clearBlock();
+                    default -> stack.clear();
                 }
             });
         }
@@ -277,6 +296,8 @@ final class BindingCallScanner {
                 // Class 常量（含 int.class 等基本类型）的 sort 均非 METHOD，方法类型常量不是 Class 字面量。
                 if (value instanceof Type type && type.getSort() != Type.METHOD) {
                     stack.add(new Value(null, type.getDescriptor(), null));
+                } else if (value instanceof String) {
+                    stack.add(Value.ofType("Ljava/lang/String;"));
                 } else if (value instanceof ConstantDynamic dynamic) {
                     push(Type.getType(dynamic.getDescriptor()).getSize());
                 } else push(value instanceof Long || value instanceof Double ? 2 : 1);
@@ -292,7 +313,7 @@ final class BindingCallScanner {
                         if (!stack.isEmpty()) stack.add(stack.removeLast().withType(type));
                     }
                     case Opcodes.ANEWARRAY, Opcodes.INSTANCEOF -> effect(1, 1);
-                    default -> clearBlock();
+                    default -> stack.clear();
                 }
             });
         }
@@ -317,7 +338,7 @@ final class BindingCallScanner {
                         pushTyped(descriptor);
                     }
                     case Opcodes.PUTFIELD -> pop(Type.getType(descriptor).getSize() + 1);
-                    default -> clearBlock();
+                    default -> stack.clear();
                 }
             });
         }
@@ -424,7 +445,7 @@ final class BindingCallScanner {
                          Opcodes.I2C, Opcodes.I2S, Opcodes.ARRAYLENGTH -> effect(1, 1);
                     case Opcodes.I2L, Opcodes.I2D, Opcodes.F2L, Opcodes.F2D -> effect(1, 2);
                     case Opcodes.LCMP, Opcodes.DCMPL, Opcodes.DCMPG -> effect(4, 1);
-                    default -> clearBlock(); // 返回、抛出异常或不支持的指令结束当前可分析块。
+                    default -> stack.clear(); // 返回、抛出异常或不支持的指令结束当前可分析块。
                 }
             });
         }

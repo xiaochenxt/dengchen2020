@@ -6,10 +6,12 @@ import org.springframework.asm.ClassReader;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.MediaType;
 import tools.jackson.databind.JsonNode;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -40,6 +42,35 @@ public class RestClientAotTest {
         var calls = scan(LocalCalls.class);
         assertEquals(2, calls.size());
         assertEquals(Set.of(Target.class), resolve(calls));
+    }
+
+    @Test
+    void localMapBodiesAreIgnored() throws Exception {
+        var calls = scan(LocalMapCalls.class);
+        assertEquals(1, calls.size());
+        assertTrue(resolve(calls).isEmpty());
+    }
+
+    @Test
+    void literalBodiesAreIgnored() throws Exception {
+        var calls = scan(LiteralBodyCalls.class);
+        assertEquals(3, calls.size());
+        assertTrue(resolve(calls).isEmpty());
+    }
+
+    @Test
+    void tryBlockBodiesAreResolved() throws Exception {
+        var calls = scan(TryBodyCalls.class);
+        assertEquals(1, calls.size());
+        assertEquals(Set.of(Target.class), resolve(calls));
+    }
+
+    @Test
+    void bodyAssignedInBranchFailsFast() throws Exception {
+        var calls = scan(BranchAssignedBody.class);
+        assertEquals(1, calls.size());
+        var error = assertThrows(IllegalStateException.class, () -> resolve(calls));
+        assertTrue(error.getMessage().contains("RestClient AOT 校验失败"), error.getMessage());
     }
 
     @Test
@@ -120,6 +151,41 @@ public class RestClientAotTest {
             var type = Target.class;
             RestClientUtils.post().uri("/x").retrieve().body(type);
             RestClientUtils.post().uri("/x").retrieve().requiredBody(type);
+        }
+    }
+
+    public static class LocalMapCalls {
+        public void auth(Map<String, String> params) {
+            if (params.isEmpty()) return;
+            var p = new HashMap<String, String>();
+            p.put("a", "b");
+            RestClientUtils.post().uri("/x").contentType(MediaType.APPLICATION_JSON).body(p);
+        }
+    }
+
+    public static class BranchAssignedBody {
+        public void call(Source source, boolean flag) {
+            var body = source;
+            if (flag) body = new Source();
+            RestClientUtils.post().uri("/x").body(body);
+        }
+    }
+
+    public static class LiteralBodyCalls {
+        public void call() {
+            RestClientUtils.post().uri("/x").body("{}");
+            RestClientUtils.post().uri("/x").body(123);
+            RestClientUtils.post().uri("/x").body(true);
+        }
+    }
+
+    public static class TryBodyCalls {
+        public void call() {
+            try {
+                RestClientUtils.post().uri("/x")
+                        .retrieve().requiredBody(new ParameterizedTypeReference<List<Target>>() {});
+            } catch (Exception _) {
+            }
         }
     }
 
