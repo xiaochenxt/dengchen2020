@@ -178,7 +178,7 @@ public abstract class ResponseUtils {
      *         dto.setA("114.114.114.114");
      *         dto.setB(123456789);
      *         dto.setC(i);
-     *         out.write(JsonUtils.serialize(dto));
+     *         out.write(JsonUtils.serialize(() -> dto));
      *         out.write("\n".getBytes());
      *         out.flush();
      *     }

@@ -18,11 +18,14 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
 /**
  * 简化{@link JsonMapper}常用操作的异常处理
+ * <p>序列化入口统一接收{@link Supplier}，以便 process-aot 从 lambda 的返回类型推断实际类型并注册 Jackson 反射提示，
+ * 因此 lambda 必须返回实际类型（如 {@code () -> user}，不要返回 {@code Object}、接口或抽象类）。</p>
  * @author xiaochen
  * @since 2025/11/17
  */
@@ -75,58 +78,62 @@ public class JsonHelper {
     /**
      * 将对象转换为json
      *
-     * @param source 源对象
+     * @param source 源对象提供者，必须返回实际类型
      * @return json
      */
-    public String toJson(Object source) {
+    public <T> String toJson(Supplier<T> source) {
+        var value = source.get();
         try {
-            return jsonMapper.writeValueAsString(source);
+            return jsonMapper.writeValueAsString(value);
         } catch (Exception e) {
-            throw new IllegalArgumentException("source：" + source, e);
+            throw new IllegalArgumentException("source：" + value, e);
         }
     }
 
     /**
      * 将对象转换为json，忽略null属性
      *
-     * @param source 源对象
+     * @param source 源对象提供者，必须返回实际类型
      * @return json
      */
-    public String toJsonIgnoreNull(Object source) {
+    public <T> String toJsonIgnoreNull(Supplier<T> source) {
+        var value = source.get();
         try {
-            return nonNullJsonMapper.writeValueAsString(source);
+            return nonNullJsonMapper.writeValueAsString(value);
         } catch (Exception e) {
-            throw new IllegalArgumentException("source：" + source, e);
+            throw new IllegalArgumentException("source：" + value, e);
         }
     }
 
     /**
      * 将对象转换成指定类型的新对象
      *
-     * @param source 源对象
+     * @param source 源对象提供者，必须返回实际类型
      * @param target 类型
      * @return 指定类型的新对象
      */
-    public <T> T convertValue(Object source, Class<T> target) {
+    public <S, T> T convertValue(Supplier<S> source, Class<T> target) {
+        var value = source.get();
         try {
-            return jsonMapper.convertValue(source, target);
+            return jsonMapper.convertValue(value, target);
         } catch (Exception e) {
-            throw new IllegalArgumentException("source：" + source + "，target：" + target, e);
+            throw new IllegalArgumentException("source：" + value + "，target：" + target, e);
         }
     }
 
     /**
      * 将对象转换成指定类型的新对象
      *
-     * @param source 源对象
+     * @param source 源对象提供者，必须返回实际类型
      * @param target 类型
      * @return 指定类型的新对象
      */
-    public <T> T convertValue(Object source, TypeReference<T> target) {
+    public <S, T> T convertValue(Supplier<S> source, TypeReference<T> target) {
+        var value = source.get();
         try {
-            return jsonMapper.convertValue(source, target);
+            return jsonMapper.convertValue(value, target);
         } catch (Exception e) {
-            throw new IllegalArgumentException("source：" + source + "，target：" + target, e);
+            throw new IllegalArgumentException("source：" + value + "，target：" + target, e);
         }
     }
 
@@ -174,28 +181,30 @@ public class JsonHelper {
 
     /**
      * 对象转ObjectNode
-     * @param source 对象
+     * @param source 源对象提供者，必须返回实际类型
      * @return {@link ObjectNode}
      */
-    public @Nullable ObjectNode valueToTree(Object source) {
+    public <T> @Nullable ObjectNode valueToTree(Supplier<T> source) {
+        var value = source.get();
         try {
-            return jsonMapper.valueToTree(source);
+            return jsonMapper.valueToTree(value);
         } catch (Exception e) {
-            throw new IllegalArgumentException("source：" + source, e);
+            throw new IllegalArgumentException("source：" + value, e);
         }
     }
 
     /**
      * 序列化
      *
-     * @param source 源对象
+     * @param source 源对象提供者，必须返回实际类型
      * @return 字节数组
      */
-    public byte[] serialize(Object source) {
+    public <T> byte[] serialize(Supplier<T> source) {
+        var value = source.get();
         try {
-            return nonNullJsonMapper.writeValueAsBytes(source);
+            return nonNullJsonMapper.writeValueAsBytes(value);
         } catch (Exception e) {
-            throw new IllegalArgumentException("source：" + source + "，type：" + source.getClass(), e);
+            throw new IllegalArgumentException("source：" + value + "，type：" + value.getClass(), e);
         }
     }
 

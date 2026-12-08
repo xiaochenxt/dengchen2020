@@ -153,7 +153,7 @@ public class JwtTokenService implements TokenService, InitializingBean {
      * @return {@link Authentication}
      */
     private Authentication readJwt(JWT jwt) {
-        return JsonUtils.convertValue(jwt.getOtherClaims().get(PAYLOAD), authenticationConvert.type());
+        return JsonUtils.convertValue(() -> jwt.getOtherClaims().get(PAYLOAD), authenticationConvert.type());
     }
 
 }

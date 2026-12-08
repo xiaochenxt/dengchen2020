@@ -87,7 +87,7 @@ public class JsonbPath<T> extends SimpleExpression<T> implements JsonbObjectOper
     @SuppressWarnings("all")
     @Override
     public BooleanExpression contains(Map<String, Object> json) {
-        return containsNoCheck(JsonUtils.toJson(json));
+        return containsNoCheck(JsonUtils.toJson(() -> json));
     }
 
     /**
@@ -115,7 +115,7 @@ public class JsonbPath<T> extends SimpleExpression<T> implements JsonbObjectOper
     @SuppressWarnings("all")
     @Override
     public BooleanExpression contains(Collection<?> json) {
-        return containsNoCheck(JsonUtils.toJson(json));
+        return containsNoCheck(JsonUtils.toJson(() -> json));
     }
 
     /**

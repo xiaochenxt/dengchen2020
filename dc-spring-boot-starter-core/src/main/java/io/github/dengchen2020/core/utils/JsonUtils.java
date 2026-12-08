@@ -12,10 +12,14 @@ import tools.jackson.databind.node.ObjectNode;
 import java.io.InputStream;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /**
  * json处理工具类
+ * <p>序列化入口统一接收{@link Supplier}，以便 process-aot 从 lambda 的返回类型推断实际类型并注册 Jackson 反射提示，
+ * 因此 lambda 必须返回实际类型（如 {@code () -> user}，不要返回 {@code Object}、接口或抽象类），
+ * 类型无法静态确定时 process-aot 直接报错。</p>
  * @author xiaochen
  * @since 2022/9/15
  */
@@ -47,42 +51,42 @@ public abstract class JsonUtils {
     /**
      * 将对象转换为json
      *
-     * @param source 源对象
+     * @param source 源对象提供者，必须返回实际类型
      * @return json
      */
-    public static String toJson(Object source) {
+    public static <T> String toJson(Supplier<T> source) {
         return getJsonHelper().toJson(source);
     }
 
     /**
      * 将对象转换为json，忽略null属性
      *
-     * @param source 源对象
+     * @param source 源对象提供者，必须返回实际类型
      * @return json
      */
-    public static String toJsonIgnoreNull(Object source) {
+    public static <T> String toJsonIgnoreNull(Supplier<T> source) {
         return getJsonHelper().toJsonIgnoreNull(source);
     }
 
     /**
      * 将对象转换成指定类型的新对象
      *
-     * @param source 源对象
+     * @param source 源对象提供者，必须返回实际类型
      * @param target 类型
      * @return 指定类型的新对象
      */
-    public static <T> T convertValue(Object source, Class<T> target) {
+    public static <S, T> T convertValue(Supplier<S> source, Class<T> target) {
         return getJsonHelper().convertValue(source, target);
     }
 
     /**
      * 将对象转换成指定类型的新对象
      *
-     * @param source 源对象
+     * @param source 源对象提供者，必须返回实际类型
      * @param target 类型
      * @return 指定类型的新对象
      */
-    public static <T> T convertValue(Object source, TypeReference<T> target) {
+    public static <S, T> T convertValue(Supplier<S> source, TypeReference<T> target) {
         return getJsonHelper().convertValue(source, target);
     }
 
@@ -118,20 +122,20 @@ public abstract class JsonUtils {
 
     /**
      * 对象转ObjectNode
-     * @param source 对象
+     * @param source 源对象提供者，必须返回实际类型
      * @return {@link ObjectNode}
      */
-    public static @Nullable ObjectNode valueToTree(Object source) {
+    public static <T> @Nullable ObjectNode valueToTree(Supplier<T> source) {
         return getJsonHelper().valueToTree(source);
     }
 
     /**
      * 序列化
      *
-     * @param source 对象
+     * @param source 源对象提供者，必须返回实际类型
      * @return 字节数组
      */
-    public static byte[] serialize(@Nullable Object source) {
+    public static <T> byte[] serialize(Supplier<T> source) {
         return getJsonHelper().serialize(source);
     }
 

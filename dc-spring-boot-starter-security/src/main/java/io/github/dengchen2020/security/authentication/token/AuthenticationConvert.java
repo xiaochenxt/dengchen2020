@@ -14,7 +14,7 @@ public interface AuthenticationConvert {
     Class<? extends Authentication> type();
 
     default String serialize(Authentication authentication) {
-        return JsonUtils.toJson(authentication);
+        return JsonUtils.toJson(() -> authentication);
     }
 
     default Authentication deserialize(String tokenInfo) {

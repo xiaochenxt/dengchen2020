@@ -42,7 +42,7 @@ public final class JsonbObjectTemplate extends AbstractJsonbTemplate implements 
     @SuppressWarnings("all")
     @Override
     public BooleanExpression contains(Map<String, Object> json) {
-        return containsNoCheck(JsonUtils.toJson(json));
+        return containsNoCheck(JsonUtils.toJson(() -> json));
     }
 
     /**

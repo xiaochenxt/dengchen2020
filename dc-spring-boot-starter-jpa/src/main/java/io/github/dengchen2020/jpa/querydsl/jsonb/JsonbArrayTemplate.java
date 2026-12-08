@@ -40,7 +40,7 @@ public final class JsonbArrayTemplate extends AbstractJsonbTemplate implements J
     @SuppressWarnings("all")
     @Override
     public BooleanExpression contains(Collection<?> json) {
-        return containsNoCheck(JsonUtils.toJson(json));
+        return containsNoCheck(JsonUtils.toJson(() -> json));
     }
 
     @Override
