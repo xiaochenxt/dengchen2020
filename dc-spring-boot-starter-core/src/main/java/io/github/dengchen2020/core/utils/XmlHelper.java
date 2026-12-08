@@ -1,6 +1,7 @@
 package io.github.dengchen2020.core.utils;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import org.jspecify.annotations.NullMarked;
@@ -13,6 +14,8 @@ import tools.jackson.dataformat.xml.XmlMapper;
 
 /**
  * 简化{@link XmlMapper}常用操作的异常处理
+ * <p>序列化入口统一接收{@link Supplier}，以便 process-aot 从 lambda 的返回类型推断实际类型并注册 Jackson 反射提示，
+ * 因此 lambda 必须返回实际类型（如 {@code () -> user}，不要返回 {@code Object}、接口或抽象类）。</p>
  * @author xiaochen
  * @since 2025/11/17
  */
@@ -65,28 +68,30 @@ public class XmlHelper {
     /**
      * 将对象转换为xml
      *
-     * @param source 源对象
+     * @param source 源对象提供者，必须返回实际类型
      * @return xml
      */
-    public String toXml(Object source) {
+    public <T> String toXml(Supplier<T> source) {
+        var value = source.get();
         try {
-            return xmlMapper.writeValueAsString(source);
+            return xmlMapper.writeValueAsString(value);
         } catch (Exception e) {
-            throw new IllegalArgumentException("source：" + source, e);
+            throw new IllegalArgumentException("source：" + value, e);
         }
     }
 
     /**
      * 将对象转换为xml
      *
-     * @param source 源对象
+     * @param source 源对象提供者，必须返回实际类型
      * @return xml
      */
-    public String toXmlIgnoreNull(Object source) {
+    public <T> String toXmlIgnoreNull(Supplier<T> source) {
+        var value = source.get();
         try {
-            return nonNullXmlMapper.writeValueAsString(source);
+            return nonNullXmlMapper.writeValueAsString(value);
         } catch (Exception e) {
-            throw new IllegalArgumentException("source：" + source, e);
+            throw new IllegalArgumentException("source：" + value, e);
         }
     }
 

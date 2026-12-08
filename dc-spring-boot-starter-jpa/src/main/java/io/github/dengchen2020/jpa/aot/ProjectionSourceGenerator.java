@@ -1,6 +1,7 @@
 package io.github.dengchen2020.jpa.aot;
 
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -370,8 +371,21 @@ final class ProjectionSourceGenerator {
      * 优先复用 Q 类已有的静态常量，避免额外分配实例
      */
     private static String pathReference(Class<?> qType, String qTypeName) {
-        var field = ProjectionAotProcessor.pathField(qType);
+        var field = pathField(qType);
         return field != null ? qTypeName + "." + field.getName() : "new " + qTypeName + "(\"dc\")";
+    }
+
+    /**
+     * 与 {@code SimpleEntityPathResolver} 相同的静态字段查找规则，只取 public 字段以便跨包引用
+     */
+    static @Nullable Field pathField(Class<?> qType) {
+        for (var type = qType; type != null && type != Object.class; type = type.getSuperclass()) {
+            for (var field : type.getDeclaredFields()) {
+                var modifiers = field.getModifiers();
+                if (Modifier.isStatic(modifiers) && Modifier.isPublic(modifiers) && field.getType() == type) return field;
+            }
+        }
+        return null;
     }
 
     private static String wrapper(Class<?> type) {

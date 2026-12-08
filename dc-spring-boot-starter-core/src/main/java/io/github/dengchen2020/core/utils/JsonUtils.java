@@ -157,7 +157,7 @@ public abstract class JsonUtils {
      * @param type 反序列化数据类型
      * @return 对象
      */
-    public <T> @Nullable T deserialize(byte[] data, TypeReference<T> type) {
+    public static <T> @Nullable T deserialize(byte[] data, TypeReference<T> type) {
         return getJsonHelper().deserialize(data, type);
     }
 

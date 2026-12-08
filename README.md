@@ -185,7 +185,7 @@ public void onPattern(String message) { ... }
 ### 工具类（dc-utils）
 
 ```java
-JsonUtils.toJson(source);                          // JSON 序列化
+JsonUtils.toJson(() -> source);                    // JSON 序列化，AOT 按 lambda 返回类型注册 Jackson 反射提示
 BeanUtils.copyProperties(() -> source, () -> target); // AOT 生成直接拷贝；非 native-image 可回退 CGLib，忽略 null
 String code = RandomStringUtils.insecure().nextNumeric(6); // 随机数字验证码
 CaptchaUtils.arithmetic();                         // 算术验证码

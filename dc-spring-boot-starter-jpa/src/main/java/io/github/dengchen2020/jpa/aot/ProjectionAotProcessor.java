@@ -37,7 +37,7 @@ import java.util.*;
 @NullMarked
 public class ProjectionAotProcessor implements BeanFactoryInitializationAotProcessor {
 
-    private static Logger log = LoggerFactory.getLogger(ProjectionAotProcessor.class);
+    private static final Logger log = LoggerFactory.getLogger(ProjectionAotProcessor.class);
 
     private static final String QUERYDSL_REPOSITORY = QuerydslJpaRepository.class.getName();
 
@@ -97,7 +97,7 @@ public class ProjectionAotProcessor implements BeanFactoryInitializationAotProce
             var qType = entry.getValue();
             var fields = expressionFields(qType);
             if (!fields.isEmpty()) metas.put(qType, fields);
-            var field = pathField(qType);
+            var field = ProjectionSourceGenerator.pathField(qType);
             if (field != null) paths.put(entry.getKey(), qType.getCanonicalName() + "." + field.getName());
         }
         for (var name : scan.entityPathTypes()) {
@@ -168,20 +168,6 @@ public class ProjectionAotProcessor implements BeanFactoryInitializationAotProce
             if (qType != null) types.putIfAbsent(domain, qType);
         }
         return types;
-    }
-
-    /**
-     * 与 {@code SimpleEntityPathResolver} 相同的静态字段查找规则，只取 public 字段以便跨包引用
-     */
-    static @Nullable Field pathField(Class<?> qType) {
-        for (var type = qType; type != null && type != Object.class; type = type.getSuperclass()) {
-            for (var field : type.getDeclaredFields()) {
-                var modifiers = field.getModifiers();
-                if (java.lang.reflect.Modifier.isStatic(modifiers) && java.lang.reflect.Modifier.isPublic(modifiers)
-                        && field.getType() == type) return field;
-            }
-        }
-        return null;
     }
 
     /**
