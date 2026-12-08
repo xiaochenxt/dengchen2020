@@ -106,10 +106,12 @@ public class ProjectionAotProcessor implements BeanFactoryInitializationAotProce
             var fields = expressionFields(qType);
             if (!fields.isEmpty()) metas.putIfAbsent(qType, fields);
         }
+        if (!unresolved.isEmpty()) {
+            throw new IllegalStateException("投影类型不是类字面量，构建期无法生成投影工厂：" + unresolved);
+        }
         if (creators.isEmpty() && metas.isEmpty() && paths.isEmpty()) return null;
         var registerResolver = !paths.isEmpty() && !hasResolverBean(beanFactory);
         log.info("[dc-projection] packages={} projections={} plans={} entityMetas={} entityPaths={} pathResolver={}", basePackages, creators.size(), plans.values().stream().mapToInt(Map::size).sum(), metas.size(), paths.size(), registerResolver);
-        unresolved.forEach(call -> log.error("[dc-projection] 投影类型不是类字面量，构建期无法生成投影工厂：{}", call));
         return new Contribution(creators, plans, metas, paths, registerResolver);
     }
 
