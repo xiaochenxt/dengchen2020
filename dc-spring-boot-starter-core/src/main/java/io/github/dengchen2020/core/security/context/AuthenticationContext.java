@@ -1,6 +1,8 @@
 package io.github.dengchen2020.core.security.context;
 
 import io.github.dengchen2020.core.security.principal.Authentication;
+import io.github.dengchen2020.core.utils.Errors;
+import io.github.dengchen2020.core.utils.RunnableOp;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
@@ -13,11 +15,11 @@ public class AuthenticationContext {
 
     private static final ScopedValue<Authentication> AUTHENTICATION = ScopedValue.newInstance();
 
-    public static void runWith(Authentication authentication, Runnable task) {
+    public static void runWith(Authentication authentication, RunnableOp task) {
         if (authentication == null) {
-            task.run();
+            Errors.sneakyRun(task);
         } else {
-            ScopedValue.where(AUTHENTICATION, authentication).run(task);
+            ScopedValue.where(AUTHENTICATION, authentication).run(() -> Errors.sneakyRun(task));
         }
     }
 
