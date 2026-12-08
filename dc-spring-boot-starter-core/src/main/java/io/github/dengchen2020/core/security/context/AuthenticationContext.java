@@ -23,6 +23,14 @@ public class AuthenticationContext {
         }
     }
 
+    public static void runWith(Authentication authentication, Runnable task) {
+        if (authentication == null) {
+            task.run();
+        } else {
+            ScopedValue.where(AUTHENTICATION, authentication).run(task);
+        }
+    }
+
     public static <T, X extends Throwable> T callWith(Authentication authentication, ScopedValue.CallableOp<? extends T, X> task) throws X {
         return authentication == null ? task.call() : ScopedValue.where(AUTHENTICATION, authentication).call(task);
     }
