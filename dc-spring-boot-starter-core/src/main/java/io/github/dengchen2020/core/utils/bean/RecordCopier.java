@@ -8,6 +8,8 @@ import java.beans.PropertyDescriptor;
 import java.security.ProtectionDomain;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.List;
+import java.util.Set;
 
 /**
  * 基于 CGLib 字节码生成的高性能 Record 拷贝器，详见：{@link BeanCopier}
@@ -40,6 +42,16 @@ public abstract class RecordCopier<T> {
         return gen.create();
     }
 
+    /** 被忽略组件不读取源属性，保留新 Record 的对应零值。 */
+    static RecordCopier<?> create(Class<?> source, Class<? extends Record> target, Set<String> ignored) {
+        if (ignored.isEmpty()) return create(source, target, false);
+        Generator gen = new Generator();
+        gen.setSource(source);
+        gen.setTarget(target);
+        gen.ignored = Set.copyOf(ignored);
+        return gen.create();
+    }
+
     abstract public T copy(Object source, Converter converter);
 
     public static class Generator extends AbstractClassGenerator {
@@ -47,6 +59,7 @@ public abstract class RecordCopier<T> {
         private Class source;
         private Class target;
         private boolean useConverter;
+        private Set<String> ignored = Set.of();
 
         public Generator() {
             super(SOURCE);
@@ -74,6 +87,7 @@ public abstract class RecordCopier<T> {
 
         public RecordCopier create() {
             Object key = KEY_FACTORY.newInstance(source.getName(), target.getName(), useConverter);
+            if (!ignored.isEmpty()) key = List.of(key, ignored);
             return (RecordCopier) super.create(key);
         }
 
@@ -143,7 +157,7 @@ public abstract class RecordCopier<T> {
                 var componentType = components[i].getType();
                 var asmType = ctorArgTypes[i];
                 isPrimitive[i] = componentType.isPrimitive();
-                var pd = getterMap.get(components[i].getName());
+                var pd = ignored.contains(components[i].getName()) ? null : getterMap.get(components[i].getName());
 
                 argLocals[i] = e.make_local(asmType);
                 if (isPrimitive[i]) {

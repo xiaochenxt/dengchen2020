@@ -186,7 +186,7 @@ public void onPattern(String message) { ... }
 
 ```java
 JsonUtils.toJson(source);                          // JSON 序列化
-BeanUtils.copyProperties(source, target);          // CGLib Bean 拷贝，忽略 null
+BeanUtils.copyProperties(() -> source, () -> target); // AOT 生成直接拷贝；非 native-image 可回退 CGLib，忽略 null
 String code = RandomStringUtils.insecure().nextNumeric(6); // 随机数字验证码
 CaptchaUtils.arithmetic();                         // 算术验证码
 QRCodeGenerator.builder().size(300).logo(logoBytes).build(); // 二维码

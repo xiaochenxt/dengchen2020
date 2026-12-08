@@ -2,6 +2,8 @@ package io.github.dengchen2020.aot.aop.filter;
 
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.aop.Advisor;
 import org.springframework.aop.framework.AbstractAdvisingBeanPostProcessor;
 import org.springframework.aop.framework.AopProxyUtils;
@@ -38,6 +40,8 @@ import java.util.*;
 @Component
 @NullMarked
 public class ClassFilterAotProcessor implements BeanFactoryInitializationAotProcessor {
+
+    private static final Logger log = LoggerFactory.getLogger(ClassFilterAotProcessor.class);
 
     /**
      * 生成类与本类同包——包名动态取，改包名或迁库时自动跟随。
@@ -92,9 +96,8 @@ public class ClassFilterAotProcessor implements BeanFactoryInitializationAotProc
                 knownNames.add(type.getName());
             }
         }
-        System.out.println("[aop-filter] known=" + known.size() + " (types=" + knownTypes.size()
-                + ", names=" + knownNames.size() + ") advisors=" + eligible.size());
-        eligible.forEach((beanName, names) -> System.out.println("[aop-filter] " + beanName + " eligible=" + names.size()));
+        log.info("[aop-filter] known={} (types={}, names={}) advisors={}", known.size(), knownTypes.size(), knownNames.size(), eligible.size());
+        eligible.forEach((beanName, names) -> log.info("[aop-filter] {} eligible={}", beanName, names.size()));
         return new Contribution(knownTypes, knownNames, eligible);
     }
 

@@ -6,6 +6,8 @@ import io.github.dengchen2020.jpa.base.QuerydslPagingJpaRepository;
 import io.github.dengchen2020.jpa.querydsl.DcProjections;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.aot.generate.GenerationContext;
 import org.springframework.beans.factory.aot.BeanFactoryInitializationAotContribution;
 import org.springframework.beans.factory.aot.BeanFactoryInitializationAotProcessor;
@@ -19,12 +21,7 @@ import org.springframework.util.ClassUtils;
 
 import javax.lang.model.element.Modifier;
 import java.lang.reflect.Field;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /**
  * 构建期把 {@code selectBean}/{@code selectRecord}/{@code selectConstructor} 的投影装配与实体字段匹配全部算好，
@@ -39,6 +36,8 @@ import java.util.Set;
  */
 @NullMarked
 public class ProjectionAotProcessor implements BeanFactoryInitializationAotProcessor {
+
+    private static Logger log = LoggerFactory.getLogger(ProjectionAotProcessor.class);
 
     private static final String QUERYDSL_REPOSITORY = QuerydslJpaRepository.class.getName();
 
@@ -109,10 +108,8 @@ public class ProjectionAotProcessor implements BeanFactoryInitializationAotProce
         }
         if (creators.isEmpty() && metas.isEmpty() && paths.isEmpty()) return null;
         var registerResolver = !paths.isEmpty() && !hasResolverBean(beanFactory);
-        System.out.println("[dc-projection] packages=" + basePackages + " projections=" + creators.size()
-                + " plans=" + plans.values().stream().mapToInt(Map::size).sum() + " entityMetas=" + metas.size()
-                + " entityPaths=" + paths.size() + " pathResolver=" + registerResolver);
-        unresolved.forEach(call -> System.out.println("[dc-projection] 投影类型不是类字面量，构建期无法生成投影工厂：" + call));
+        log.info("[dc-projection] packages={} projections={} plans={} entityMetas={} entityPaths={} pathResolver={}", basePackages, creators.size(), plans.values().stream().mapToInt(Map::size).sum(), metas.size(), paths.size(), registerResolver);
+        unresolved.forEach(call -> log.error("[dc-projection] 投影类型不是类字面量，构建期无法生成投影工厂：{}", call));
         return new Contribution(creators, plans, metas, paths, registerResolver);
     }
 
