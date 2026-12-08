@@ -8,22 +8,47 @@ import org.springframework.util.ClassUtils;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * 扫描序列化工具类的调用点，仅在基本块内跟踪真实操作数来源：
- * 就地 lambda 的 {@code Supplier}、{@code Class} 字面量、就地 new 的 {@code TypeReference} 匿名类。
- * 需要但无法静态确定的类型记录为 {@link #UNRESOLVED}，由处理器在构建期报错。
+ * 扫描序列化相关调用点，按「owner → 方法规则」精确匹配，规则中的参数角色决定取哪个操作数的静态类型：
+ * 就地 lambda 的 {@code Supplier} 返回类型、{@code Class} 字面量、泛型引用匿名类、对象的静态声明类型。
+ * 仅在基本块内跟踪操作数来源，跨分支的局部变量按未知处理；需要但无法静态确定的类型记录为 {@link #UNRESOLVED}，
+ * 由处理器在构建期报错。
  */
 @NullMarked
 final class BindingCallScanner {
 
+    /** 参数角色。 */
+    enum Role {
+        /** 就地 lambda 的 {@code Supplier}，取其返回类型。 */
+        SUPPLIER_SOURCE,
+        /** 普通对象参数，取其静态声明类型。 */
+        OBJECT_SOURCE,
+        /** {@code Class} 字面量。 */
+        CLASS_TARGET,
+        /** 泛型引用匿名类（{@code TypeReference}、{@code ParameterizedTypeReference}）。 */
+        REFERENCE
+    }
+
+    /**
+     * @param signature {@code 方法名(参数描述符)}，与字节码中的参数部分一致
+     * @param roles     参数下标 → 角色
+     */
+    record Rule(String signature, Map<Integer, Role> roles) {}
+
+    /**
+     * @param source      序列化源类型描述符，无需解析时为 null
+     * @param classTarget 反序列化目标 {@code Class} 字面量描述符，无需解析时为 null
+     * @param reference   泛型引用匿名类内部名，无需解析时为 null
+     */
+    record CallSite(String location, @Nullable String source, @Nullable String classTarget, @Nullable String reference) {}
+
     private static final String SUPPLIER = "Ljava/util/function/Supplier;";
-    private static final String CLASS = "Ljava/lang/Class;";
-    private static final String TYPE_REFERENCE = "Ltools/jackson/core/type/TypeReference;";
 
     /** {@code int.class} 等基本类型类字面量编译为包装类的 {@code TYPE} 字段访问。 */
     private static final Map<String, String> PRIMITIVE_TYPE_FIELDS = Map.of(
@@ -39,16 +64,9 @@ final class BindingCallScanner {
 
     static final String UNRESOLVED = "?";
 
-    /**
-     * @param source       {@code Supplier} 的返回类型描述符，无需解析时为 null
-     * @param classTarget  {@code Class} 字面量描述符，无需解析时为 null
-     * @param reference    {@code TypeReference} 匿名类内部名，无需解析时为 null
-     */
-    record CallSite(String location, @Nullable String source, @Nullable String classTarget, @Nullable String reference) {}
-
     private BindingCallScanner() {}
 
-    static List<CallSite> scan(ClassLoader loader, Set<String> packages, Set<String> owners, Set<String> signatures) {
+    static List<CallSite> scan(ClassLoader loader, Set<String> packages, Map<String, List<Rule>> rules) {
         var resolver = new PathMatchingResourcePatternResolver(loader);
         var calls = new ArrayList<CallSite>();
         var visited = new HashSet<String>();
@@ -59,25 +77,26 @@ final class BindingCallScanner {
                     try (var in = resource.getInputStream()) {
                         var reader = new ClassReader(in);
                         var name = reader.getClassName();
-                        if (visited.add(name) && !owners.contains(name)) {
-                            scanClass(reader, calls, owners, signatures);
+                        if (visited.add(name) && !rules.containsKey(name)) {
+                            scanClass(reader, calls, rules);
                         }
                     }
                 }
             } catch (IOException e) {
-                throw new IllegalStateException("扫描序列化工具类调用失败：" + basePackage, e);
+                throw new IllegalStateException("扫描序列化相关调用失败：" + basePackage, e);
             }
         }
         return calls;
     }
 
-    static void scanClass(ClassReader reader, List<CallSite> calls, Set<String> owners, Set<String> signatures) {
+    static void scanClass(ClassReader reader, List<CallSite> calls, Map<String, List<Rule>> rules) {
+        var owner = reader.getClassName();
         reader.accept(new ClassVisitor(Opcodes.ASM9) {
             @Override
             public MethodVisitor visitMethod(int access, String name, String descriptor, @Nullable String signature,
                                              String @Nullable [] exceptions) {
-                return new CallVisitor(reader.getClassName().replace('/', '.') + "#" + name + descriptor, calls,
-                        owners, signatures);
+                return new CallVisitor(owner.replace('/', '.') + "#" + name + descriptor, calls, rules,
+                        owner, access, descriptor);
             }
         }, ClassReader.SKIP_FRAMES);
     }
@@ -89,8 +108,21 @@ final class BindingCallScanner {
         return name + descriptor.substring(0, descriptor.indexOf(')') + 1);
     }
 
-    private record Value(@Nullable String supplier, @Nullable String literal, @Nullable String newType) {
+    /**
+     * @param supplier   lambda 合成方法的返回类型描述符
+     * @param literal    {@code Class} 字面量描述符
+     * @param descriptor 对象的静态类型描述符
+     */
+    private record Value(@Nullable String supplier, @Nullable String literal, @Nullable String descriptor) {
         private static final Value UNKNOWN = new Value(null, null, null);
+
+        private static Value ofType(String descriptor) {
+            return new Value(null, null, descriptor);
+        }
+
+        private Value withType(String internalName) {
+            return new Value(supplier, literal, "L" + internalName + ";");
+        }
     }
 
     private static String orUnresolved(@Nullable String value) {
@@ -100,20 +132,38 @@ final class BindingCallScanner {
     private static final class CallVisitor extends MethodVisitor {
         private final String location;
         private final List<CallSite> calls;
-        private final Set<String> owners;
-        private final Set<String> signatures;
+        private final Map<String, List<Rule>> rules;
+        private final Map<Integer, Value> parameters;
+        private final Map<Integer, Value> locals = new HashMap<>();
         private final List<Runnable> instructions = new ArrayList<>();
         private final Set<Label> boundaries = new HashSet<>();
         // 按 JVM 槽位跟踪，long/double 占两个未知槽，DUP 系列按槽位重排。
         private final List<Value> stack = new ArrayList<>();
         private int line;
 
-        CallVisitor(String location, List<CallSite> calls, Set<String> owners, Set<String> signatures) {
+        CallVisitor(String location, List<CallSite> calls, Map<String, List<Rule>> rules,
+                    String owner, int access, String descriptor) {
             super(Opcodes.ASM9);
             this.location = location;
             this.calls = calls;
-            this.owners = owners;
-            this.signatures = signatures;
+            this.rules = rules;
+            this.parameters = initializeParameters(owner, access, descriptor);
+            this.locals.putAll(parameters);
+        }
+
+        private static Map<Integer, Value> initializeParameters(String owner, int access, String descriptor) {
+            var values = new HashMap<Integer, Value>();
+            var slot = 0;
+            if ((access & Opcodes.ACC_STATIC) == 0) {
+                values.put(slot++, Value.ofType("L" + owner + ";"));
+            }
+            for (var argument : Type.getArgumentTypes(descriptor)) {
+                if (argument.getSort() == Type.OBJECT || argument.getSort() == Type.ARRAY) {
+                    values.put(slot, Value.ofType(argument.getDescriptor()));
+                }
+                slot += argument.getSize();
+            }
+            return values;
         }
 
         private Value pop() {
@@ -126,6 +176,18 @@ final class BindingCallScanner {
 
         private void push(int slots) {
             for (int i = 0; i < slots; i++) stack.add(Value.UNKNOWN);
+        }
+
+        /**
+         * 按值类型压栈：对象/数组带静态类型，其余按槽位宽度压未知值。
+         */
+        private void pushTyped(String descriptor) {
+            var type = Type.getType(descriptor);
+            if (type.getSort() == Type.OBJECT || type.getSort() == Type.ARRAY) {
+                stack.add(Value.ofType(descriptor));
+            } else {
+                push(type.getSize());
+            }
         }
 
         private void effect(int consumed, int produced) {
@@ -143,6 +205,15 @@ final class BindingCallScanner {
             stack.addAll(top);
         }
 
+        /**
+         * 基本块边界：清空栈，局部变量回到方法参数初始状态，避免跨分支误解析。
+         */
+        private void clearBlock() {
+            stack.clear();
+            locals.clear();
+            locals.putAll(parameters);
+        }
+
         @Override
         public void visitLineNumber(int line, Label start) {
             instructions.add(() -> this.line = line);
@@ -150,7 +221,7 @@ final class BindingCallScanner {
 
         @Override
         public void visitLabel(Label label) {
-            instructions.add(() -> { if (boundaries.contains(label)) stack.clear(); });
+            instructions.add(() -> { if (boundaries.contains(label)) clearBlock(); });
         }
 
         @Override
@@ -163,32 +234,34 @@ final class BindingCallScanner {
         @Override
         public void visitJumpInsn(int opcode, Label label) {
             boundaries.add(label);
-            instructions.add(stack::clear);
+            instructions.add(this::clearBlock);
         }
 
         @Override
         public void visitTableSwitchInsn(int min, int max, Label dflt, Label... labels) {
             boundaries.add(dflt);
             boundaries.addAll(List.of(labels));
-            instructions.add(stack::clear);
+            instructions.add(this::clearBlock);
         }
 
         @Override
         public void visitLookupSwitchInsn(Label dflt, int[] keys, Label[] labels) {
             boundaries.add(dflt);
             boundaries.addAll(List.of(labels));
-            instructions.add(stack::clear);
+            instructions.add(this::clearBlock);
         }
 
         @Override
         public void visitVarInsn(int opcode, int varIndex) {
             instructions.add(() -> {
                 switch (opcode) {
-                    case Opcodes.ILOAD, Opcodes.FLOAD, Opcodes.ALOAD -> push(1);
+                    case Opcodes.ALOAD -> stack.add(locals.getOrDefault(varIndex, Value.UNKNOWN));
+                    case Opcodes.ILOAD, Opcodes.FLOAD -> push(1);
                     case Opcodes.LLOAD, Opcodes.DLOAD -> push(2);
-                    case Opcodes.ISTORE, Opcodes.FSTORE, Opcodes.ASTORE -> pop(1);
+                    case Opcodes.ASTORE -> locals.put(varIndex, pop());
+                    case Opcodes.ISTORE, Opcodes.FSTORE -> pop(1);
                     case Opcodes.LSTORE, Opcodes.DSTORE -> pop(2);
-                    default -> stack.clear();
+                    default -> clearBlock();
                 }
             });
         }
@@ -214,10 +287,12 @@ final class BindingCallScanner {
         public void visitTypeInsn(int opcode, String type) {
             instructions.add(() -> {
                 switch (opcode) {
-                    case Opcodes.NEW -> stack.add(new Value(null, null, type));
+                    case Opcodes.NEW -> stack.add(Value.ofType("L" + type + ";"));
+                    case Opcodes.CHECKCAST -> {
+                        if (!stack.isEmpty()) stack.add(stack.removeLast().withType(type));
+                    }
                     case Opcodes.ANEWARRAY, Opcodes.INSTANCEOF -> effect(1, 1);
-                    case Opcodes.CHECKCAST -> { /* 类型转换不改变参数来源。 */ }
-                    default -> stack.clear();
+                    default -> clearBlock();
                 }
             });
         }
@@ -230,17 +305,19 @@ final class BindingCallScanner {
         @Override
         public void visitFieldInsn(int opcode, String owner, String name, String descriptor) {
             instructions.add(() -> {
-                int size = Type.getType(descriptor).getSize();
                 switch (opcode) {
                     case Opcodes.GETSTATIC -> {
                         var primitive = "TYPE".equals(name) ? PRIMITIVE_TYPE_FIELDS.get(owner) : null;
-                        if (primitive == null) push(size);
-                        else stack.add(new Value(null, primitive, null));
+                        if (primitive != null) stack.add(new Value(null, primitive, null));
+                        else pushTyped(descriptor);
                     }
-                    case Opcodes.PUTSTATIC -> pop(size);
-                    case Opcodes.GETFIELD -> effect(1, size);
-                    case Opcodes.PUTFIELD -> pop(size + 1);
-                    default -> stack.clear();
+                    case Opcodes.PUTSTATIC -> pop(Type.getType(descriptor).getSize());
+                    case Opcodes.GETFIELD -> {
+                        pop(1);
+                        pushTyped(descriptor);
+                    }
+                    case Opcodes.PUTFIELD -> pop(Type.getType(descriptor).getSize() + 1);
+                    default -> clearBlock();
                 }
             });
         }
@@ -268,26 +345,43 @@ final class BindingCallScanner {
                     pop(types[i].getSize() - 1);
                 }
                 if (opcode != Opcodes.INVOKESTATIC) pop();
-                if (owners.contains(owner) && opcode != Opcodes.INVOKESPECIAL
-                        && signatures.contains(signature(name, descriptor))) {
-                    collect(types, values);
+                if (opcode != Opcodes.INVOKESPECIAL) {
+                    var ownerRules = rules.get(owner);
+                    if (ownerRules != null) {
+                        var signature = signature(name, descriptor);
+                        for (var rule : ownerRules) {
+                            if (rule.signature().equals(signature)) {
+                                collect(rule, values);
+                                break;
+                            }
+                        }
+                    }
                 }
-                push(Type.getReturnType(descriptor).getSize());
+                pushTyped(Type.getReturnType(descriptor).getDescriptor());
             });
         }
 
-        private void collect(Type[] types, Value[] values) {
+        private void collect(Rule rule, Value[] values) {
             String source = null;
             String classTarget = null;
             String reference = null;
-            for (int i = 0; i < types.length; i++) {
-                var descriptor = types[i].getDescriptor();
-                if (SUPPLIER.equals(descriptor) && source == null) source = orUnresolved(values[i].supplier());
-                else if (CLASS.equals(descriptor) && classTarget == null) classTarget = orUnresolved(values[i].literal());
-                else if (TYPE_REFERENCE.equals(descriptor) && reference == null) reference = orUnresolved(values[i].newType());
+            for (var entry : rule.roles().entrySet()) {
+                var value = values[entry.getKey()];
+                switch (entry.getValue()) {
+                    case SUPPLIER_SOURCE -> source = orUnresolved(value.supplier());
+                    case OBJECT_SOURCE -> source = orUnresolved(value.descriptor());
+                    case CLASS_TARGET -> classTarget = orUnresolved(value.literal());
+                    case REFERENCE -> reference = orUnresolved(internalName(value.descriptor()));
+                }
             }
             if (source == null && classTarget == null && reference == null) return;
             calls.add(new CallSite(location + ":" + line, source, classTarget, reference));
+        }
+
+        private static @Nullable String internalName(@Nullable String descriptor) {
+            if (descriptor == null || descriptor.startsWith("[")) return null;
+            var type = Type.getType(descriptor);
+            return type.getSort() == Type.OBJECT ? type.getInternalName() : null;
         }
 
         @Override
@@ -330,7 +424,7 @@ final class BindingCallScanner {
                          Opcodes.I2C, Opcodes.I2S, Opcodes.ARRAYLENGTH -> effect(1, 1);
                     case Opcodes.I2L, Opcodes.I2D, Opcodes.F2L, Opcodes.F2D -> effect(1, 2);
                     case Opcodes.LCMP, Opcodes.DCMPL, Opcodes.DCMPG -> effect(4, 1);
-                    default -> stack.clear(); // 返回、抛出异常或不支持的指令结束当前可分析块。
+                    default -> clearBlock(); // 返回、抛出异常或不支持的指令结束当前可分析块。
                 }
             });
         }

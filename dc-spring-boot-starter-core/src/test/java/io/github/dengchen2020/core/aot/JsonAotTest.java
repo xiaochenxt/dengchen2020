@@ -7,6 +7,9 @@ import org.springframework.asm.ClassReader;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.boot.SpringBootConfiguration;
 import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -51,6 +54,13 @@ public class JsonAotTest {
     }
 
     @Test
+    void jacksonNodeTypesAreIgnored() throws Exception {
+        var calls = scan(NodeCalls.class);
+        assertEquals(5, calls.size());
+        assertTrue(resolve(calls).isEmpty());
+    }
+
+    @Test
     void jdkTypesAreIgnored() throws Exception {
         var calls = scan(JdkCalls.class);
         assertEquals(4, calls.size());
@@ -67,12 +77,19 @@ public class JsonAotTest {
     @Test
     void dynamicArgumentsFailFast() throws Exception {
         for (var type : List.of(StoredSupplier.class, ObjectSource.class, InterfaceSource.class,
-                StoredClass.class, StoredReference.class, TypeVariableReference.class)) {
+                StoredClass.class, TypeVariableReference.class)) {
             var calls = scan(type);
             assertEquals(1, calls.size(), type.getSimpleName());
             var error = assertThrows(IllegalStateException.class, () -> resolve(calls), type.getSimpleName());
             assertTrue(error.getMessage().contains("JsonUtils/JsonHelper AOT 校验失败"), error.getMessage());
         }
+    }
+
+    @Test
+    void storedReferencesAreResolved() throws Exception {
+        var calls = scan(StoredReference.class);
+        assertEquals(1, calls.size());
+        assertEquals(Set.of(Target.class), resolve(calls));
     }
 
     @Test
@@ -98,7 +115,7 @@ public class JsonAotTest {
         try (var in = type.getResourceAsStream("/" + type.getName().replace('.', '/') + ".class")) {
             var calls = new ArrayList<BindingCallScanner.CallSite>();
             BindingCallScanner.scanClass(new ClassReader(Objects.requireNonNull(in)), calls,
-                    JsonAotProcessor.OWNERS, JsonAotProcessor.SIGNATURES);
+                    JsonAotProcessor.OWNER_RULES);
             return calls;
         }
     }
@@ -170,6 +187,16 @@ public class JsonAotTest {
         public void call() {
             JsonUtils.fromJson("{}", new TypeReference<Target[]>() {});
             JsonUtils.fromJson("{}", new TypeReference<List<? extends Target>>() {});
+        }
+    }
+
+    public static class NodeCalls {
+        public void call(String json, JsonNode node, ObjectNode object) {
+            JsonUtils.toJson(() -> node);
+            JsonUtils.toJson(() -> object);
+            JsonUtils.fromJson(json, JsonNode.class);
+            JsonUtils.fromJson(json, ObjectNode.class);
+            JsonUtils.fromJson(json, new TypeReference<ArrayNode>() {});
         }
     }
 

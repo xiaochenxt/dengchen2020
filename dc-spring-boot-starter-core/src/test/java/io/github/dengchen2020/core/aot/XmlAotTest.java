@@ -8,6 +8,7 @@ import org.springframework.asm.ClassReader;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.boot.SpringBootConfiguration;
 import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -49,13 +50,27 @@ public class XmlAotTest {
     }
 
     @Test
+    void jacksonNodeTypesAreIgnored() throws Exception {
+        var calls = scan(NodeCalls.class);
+        assertEquals(2, calls.size());
+        assertTrue(resolve(calls).isEmpty());
+    }
+
+    @Test
     void dynamicArgumentsFailFast() throws Exception {
-        for (var type : List.of(StoredSupplier.class, ObjectSource.class, StoredClass.class, StoredReference.class)) {
+        for (var type : List.of(StoredSupplier.class, ObjectSource.class, StoredClass.class)) {
             var calls = scan(type);
             assertEquals(1, calls.size(), type.getSimpleName());
             var error = assertThrows(IllegalStateException.class, () -> resolve(calls), type.getSimpleName());
             assertTrue(error.getMessage().contains("XmlUtils/XmlHelper AOT 校验失败"), error.getMessage());
         }
+    }
+
+    @Test
+    void storedReferencesAreResolved() throws Exception {
+        var calls = scan(StoredReference.class);
+        assertEquals(1, calls.size());
+        assertEquals(Set.of(Target.class), resolve(calls));
     }
 
     @Test
@@ -81,7 +96,7 @@ public class XmlAotTest {
         try (var in = type.getResourceAsStream("/" + type.getName().replace('.', '/') + ".class")) {
             var calls = new ArrayList<BindingCallScanner.CallSite>();
             BindingCallScanner.scanClass(new ClassReader(Objects.requireNonNull(in)), calls,
-                    XmlAotProcessor.OWNERS, XmlAotProcessor.SIGNATURES);
+                    XmlAotProcessor.OWNER_RULES);
             return calls;
         }
     }
@@ -118,6 +133,13 @@ public class XmlAotTest {
         public void call(Source source) {
             JsonUtils.toJson(() -> source);
             XmlUtils.toXml(() -> source);
+        }
+    }
+
+    public static class NodeCalls {
+        public void call(String xml, JsonNode node) {
+            XmlUtils.toXml(() -> node);
+            XmlUtils.fromXml(xml, JsonNode.class);
         }
     }
 

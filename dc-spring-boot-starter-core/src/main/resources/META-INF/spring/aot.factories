@@ -4,4 +4,5 @@ io.github.dengchen2020.core.aot.CoreRuntimeHintsRegistrar
 org.springframework.beans.factory.aot.BeanFactoryInitializationAotProcessor=\
 io.github.dengchen2020.core.aot.BeanUtilsAotProcessor,\
 io.github.dengchen2020.core.aot.JsonAotProcessor,\
-io.github.dengchen2020.core.aot.XmlAotProcessor
+io.github.dengchen2020.core.aot.XmlAotProcessor,\
+io.github.dengchen2020.core.aot.RestClientAotProcessor

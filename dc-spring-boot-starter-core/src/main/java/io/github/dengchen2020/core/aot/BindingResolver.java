@@ -28,7 +28,10 @@ final class BindingResolver {
 
     private static final Logger log = LoggerFactory.getLogger(BindingResolver.class);
 
-    private static final String TYPE_REFERENCE = "tools/jackson/core/type/TypeReference";
+    /** 泛型引用匿名类允许的父类。 */
+    private static final Set<String> REFERENCE_TYPES = Set.of(
+            "tools/jackson/core/type/TypeReference",
+            "org/springframework/core/ParameterizedTypeReference");
 
     private BindingResolver() {}
 
@@ -53,7 +56,7 @@ final class BindingResolver {
         if (source == Object.class) {
             throw unresolved(call, label, "序列化源类型 java.lang.Object 不是具体类型，无法确定实际类型");
         }
-        if (JacksonJdkTypes.isJdkClass(source)) return; // JDK 类型由 Jackson 内建处理
+        if (JacksonJdkTypes.isBuiltIn(source)) return; // JDK 与树模型由 Jackson 内建处理
         if (Collection.class.isAssignableFrom(source) || Map.class.isAssignableFrom(source)) {
             log.warn("[{}] {}：序列化源类型 {} 的元素类型已被擦除，未注册元素类型反射提示",
                     label, call.location(), source.getName());
@@ -73,13 +76,13 @@ final class BindingResolver {
         var type = elementType(Type.getType(descriptor));
         if (type == null) return; // 基本类型由 Jackson 内建处理
         var target = load(type.getClassName(), loader, call, label);
-        if (!JacksonJdkTypes.isJdkClass(target)) types.add(target);
+        if (!JacksonJdkTypes.isBuiltIn(target)) types.add(target);
     }
 
     private static void resolveReference(CallSite call, String internalName, ClassLoader loader, Set<Class<?>> types,
                                          String label) {
         if (BindingCallScanner.UNRESOLVED.equals(internalName)) {
-            throw unresolved(call, label, "TypeReference 无法静态确定，必须就地 new TypeReference<具体类型>() {}");
+            throw unresolved(call, label, "泛型引用无法静态确定，必须就地 new TypeReference/ParameterizedTypeReference<具体类型>() {}");
         }
         var header = new ClassHeader();
         try (var in = loader.getResourceAsStream(internalName + ".class")) {
@@ -96,21 +99,21 @@ final class BindingResolver {
             throw new IllegalStateException("读取 " + internalName + " 的字节码失败：" + e.getMessage(), e);
         }
         var classSignature = header.signature;
-        if (classSignature == null || !TYPE_REFERENCE.equals(header.superName)) {
-            throw unresolved(call, label, internalName + " 未声明 TypeReference 的具体泛型参数");
+        if (classSignature == null || !REFERENCE_TYPES.contains(header.superName)) {
+            throw unresolved(call, label, internalName + " 未声明泛型引用的具体泛型参数");
         }
         var parsed = parseSignature(classSignature);
         if (parsed.unresolved()) {
             throw unresolved(call, label, internalName + " 的泛型参数含类型变量，无法静态确定");
         }
         var referenced = parsed.types();
-        referenced.remove(TYPE_REFERENCE);
+        referenced.removeAll(REFERENCE_TYPES);
         if (referenced.isEmpty()) {
-            throw unresolved(call, label, internalName + " 未声明 TypeReference 的具体泛型参数");
+            throw unresolved(call, label, internalName + " 未声明泛型引用的具体泛型参数");
         }
         for (var name : referenced) {
             var type = load(name.replace('/', '.'), loader, call, label);
-            if (!JacksonJdkTypes.isJdkClass(type)) types.add(type);
+            if (!JacksonJdkTypes.isBuiltIn(type)) types.add(type);
         }
     }
 
