@@ -10,7 +10,9 @@ import java.lang.reflect.Method;
 import java.lang.reflect.RecordComponent;
 import java.security.ProtectionDomain;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 扩展Spring的BeanCopier，增加更多功能，详见：{@link org.springframework.cglib.beans.BeanCopier}
@@ -43,6 +45,16 @@ public abstract class BeanCopier
         return gen.create();
     }
 
+    /** 新入口在生成期排除属性，不调用被忽略属性的 getter/setter。 */
+    static BeanCopier create(Class<?> source, Class<?> target, Set<String> ignored) {
+        if (ignored.isEmpty()) return create(source, target, false);
+        Generator gen = new Generator();
+        gen.setSource(source);
+        gen.setTarget(target);
+        gen.ignored = Set.copyOf(ignored);
+        return gen.create();
+    }
+
     abstract public void copy(Object from, Object to, Converter converter);
 
     public static class Generator extends AbstractClassGenerator {
@@ -50,6 +62,7 @@ public abstract class BeanCopier
         private Class source;
         private Class target;
         private boolean useConverter;
+        private Set<String> ignored = Set.of();
 
         public Generator() {
             super(SOURCE);
@@ -87,6 +100,7 @@ public abstract class BeanCopier
 
         public BeanCopier create() {
             Object key = KEY_FACTORY.newInstance(source.getName(), target.getName(), useConverter);
+            if (!ignored.isEmpty()) key = List.of(key, ignored);
             return (BeanCopier)super.create(key);
         }
 
@@ -139,6 +153,7 @@ public abstract class BeanCopier
                 e.checkcast(sourceType);
             }
             for (PropertyDescriptor setter : setters) {
+                if (ignored.contains(setter.getName())) continue;
                 PropertyDescriptor getter = (PropertyDescriptor)names.get(setter.getName());
                 if (getter != null) {
                     Method getterMethod = getter.getReadMethod();
