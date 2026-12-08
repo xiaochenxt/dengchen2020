@@ -4,6 +4,7 @@ import io.github.dengchen2020.core.utils.JsonHelper;
 import io.github.dengchen2020.core.utils.JsonUtils;
 import org.junit.jupiter.api.Test;
 import org.springframework.asm.ClassReader;
+import org.springframework.asm.Type;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.boot.SpringBootConfiguration;
 import tools.jackson.core.type.TypeReference;
@@ -93,6 +94,15 @@ public class JsonAotTest {
     }
 
     @Test
+    void kotlinStyleCheckcastKeepsAnonymousType() {
+        // Kotlin 编译 object : TypeReference<T>() {} 时会在构造后插入 checkcast TypeReference
+        var loader = kotlinStyleLoader(kotlinStyleAnonymousBytes());
+        var calls = scan(kotlinStyleCallBytes(), loader);
+        assertEquals(1, calls.size());
+        assertEquals(Set.of(Target.class), BindingResolver.resolve(calls, loader, JsonAotProcessor.LABEL));
+    }
+
+    @Test
     void skipsWhenJacksonIsAbsent() {
         var loader = new ClassLoader(getClass().getClassLoader()) {
             @Override
@@ -118,6 +128,66 @@ public class JsonAotTest {
                     JsonAotProcessor.OWNER_RULES);
             return calls;
         }
+    }
+
+    private static List<BindingCallScanner.CallSite> scan(byte[] bytes, ClassLoader loader) {
+        var calls = new ArrayList<BindingCallScanner.CallSite>();
+        BindingCallScanner.scanClass(new ClassReader(bytes), calls, JsonAotProcessor.OWNER_RULES);
+        return calls;
+    }
+
+    private static ClassLoader kotlinStyleLoader(byte[] anonymous) {
+        return new ClassLoader(JsonAotTest.class.getClassLoader()) {
+            @Override
+            public java.io.InputStream getResourceAsStream(String name) {
+                if ("test/KotlinStyleCalls$1.class".equals(name)) {
+                    return new java.io.ByteArrayInputStream(anonymous);
+                }
+                return super.getResourceAsStream(name);
+            }
+        };
+    }
+
+    private static byte[] kotlinStyleAnonymousBytes() {
+        var cw = new org.springframework.asm.ClassWriter(0);
+        cw.visit(org.springframework.asm.Opcodes.V17, org.springframework.asm.Opcodes.ACC_PUBLIC,
+                "test/KotlinStyleCalls$1",
+                "Ltools/jackson/core/type/TypeReference<Ljava/util/List<L" + Type.getInternalName(Target.class) + ";>;>;",
+                "tools/jackson/core/type/TypeReference", null);
+        var mv = cw.visitMethod(org.springframework.asm.Opcodes.ACC_PUBLIC, "<init>", "()V", null, null);
+        mv.visitCode();
+        mv.visitVarInsn(org.springframework.asm.Opcodes.ALOAD, 0);
+        mv.visitMethodInsn(org.springframework.asm.Opcodes.INVOKESPECIAL,
+                "tools/jackson/core/type/TypeReference", "<init>", "()V", false);
+        mv.visitInsn(org.springframework.asm.Opcodes.RETURN);
+        mv.visitMaxs(1, 1);
+        mv.visitEnd();
+        cw.visitEnd();
+        return cw.toByteArray();
+    }
+
+    private static byte[] kotlinStyleCallBytes() {
+        var cw = new org.springframework.asm.ClassWriter(0);
+        cw.visit(org.springframework.asm.Opcodes.V17, org.springframework.asm.Opcodes.ACC_PUBLIC,
+                "test/KotlinStyleCalls", null, "java/lang/Object", null);
+        var mv = cw.visitMethod(org.springframework.asm.Opcodes.ACC_PUBLIC | org.springframework.asm.Opcodes.ACC_STATIC,
+                "call", "()V", null, null);
+        mv.visitCode();
+        mv.visitLdcInsn("{}");
+        mv.visitTypeInsn(org.springframework.asm.Opcodes.NEW, "test/KotlinStyleCalls$1");
+        mv.visitInsn(org.springframework.asm.Opcodes.DUP);
+        mv.visitMethodInsn(org.springframework.asm.Opcodes.INVOKESPECIAL,
+                "test/KotlinStyleCalls$1", "<init>", "()V", false);
+        mv.visitTypeInsn(org.springframework.asm.Opcodes.CHECKCAST, "tools/jackson/core/type/TypeReference");
+        mv.visitMethodInsn(org.springframework.asm.Opcodes.INVOKESTATIC,
+                "io/github/dengchen2020/core/utils/JsonUtils", "fromJson",
+                "(Ljava/lang/String;Ltools/jackson/core/type/TypeReference;)Ljava/lang/Object;", false);
+        mv.visitInsn(org.springframework.asm.Opcodes.POP);
+        mv.visitInsn(org.springframework.asm.Opcodes.RETURN);
+        mv.visitMaxs(2, 0);
+        mv.visitEnd();
+        cw.visitEnd();
+        return cw.toByteArray();
     }
 
     public static class Source {

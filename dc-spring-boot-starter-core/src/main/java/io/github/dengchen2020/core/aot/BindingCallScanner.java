@@ -50,6 +50,11 @@ final class BindingCallScanner {
 
     private static final String SUPPLIER = "Ljava/util/function/Supplier;";
 
+    /** 泛型引用匿名类允许的父类。 */
+    static final Set<String> REFERENCE_TYPES = Set.of(
+            "tools/jackson/core/type/TypeReference",
+            "org/springframework/core/ParameterizedTypeReference");
+
     /** {@code int.class} 等基本类型类字面量编译为包装类的 {@code TYPE} 字段访问。 */
     private static final Map<String, String> PRIMITIVE_TYPE_FIELDS = Map.of(
             "java/lang/Boolean", "Z",
@@ -310,7 +315,11 @@ final class BindingCallScanner {
                 switch (opcode) {
                     case Opcodes.NEW -> stack.add(Value.ofType("L" + type + ";"));
                     case Opcodes.CHECKCAST -> {
-                        if (!stack.isEmpty()) stack.add(stack.removeLast().withType(type));
+                        if (!stack.isEmpty()) {
+                            var value = stack.removeLast();
+                            // 向上的泛型引用转型会丢失匿名类的泛型签名（Kotlin 编译器会插入该检查），保留更具体的类型。
+                            stack.add(REFERENCE_TYPES.contains(type) ? value : value.withType(type));
+                        }
                     }
                     case Opcodes.ANEWARRAY, Opcodes.INSTANCEOF -> effect(1, 1);
                     default -> stack.clear();

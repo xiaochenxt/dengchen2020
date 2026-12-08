@@ -28,11 +28,6 @@ final class BindingResolver {
 
     private static final Logger log = LoggerFactory.getLogger(BindingResolver.class);
 
-    /** 泛型引用匿名类允许的父类。 */
-    private static final Set<String> REFERENCE_TYPES = Set.of(
-            "tools/jackson/core/type/TypeReference",
-            "org/springframework/core/ParameterizedTypeReference");
-
     private BindingResolver() {}
 
     static Set<Class<?>> resolve(List<CallSite> calls, ClassLoader loader, String label) {
@@ -99,7 +94,7 @@ final class BindingResolver {
             throw new IllegalStateException("读取 " + internalName + " 的字节码失败：" + e.getMessage(), e);
         }
         var classSignature = header.signature;
-        if (classSignature == null || !REFERENCE_TYPES.contains(header.superName)) {
+        if (classSignature == null || !BindingCallScanner.REFERENCE_TYPES.contains(header.superName)) {
             throw unresolved(call, label, internalName + " 未声明泛型引用的具体泛型参数");
         }
         var parsed = parseSignature(classSignature);
@@ -107,7 +102,7 @@ final class BindingResolver {
             throw unresolved(call, label, internalName + " 的泛型参数含类型变量，无法静态确定");
         }
         var referenced = parsed.types();
-        referenced.removeAll(REFERENCE_TYPES);
+        referenced.removeAll(BindingCallScanner.REFERENCE_TYPES);
         if (referenced.isEmpty()) {
             throw unresolved(call, label, internalName + " 未声明泛型引用的具体泛型参数");
         }
