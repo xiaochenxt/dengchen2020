@@ -163,6 +163,21 @@ public class AotUtils extends CollectUtils {
         }
     }
 
+    /**
+     * Spring7.0.6开始支持（SpringBoot4.0.4）
+     * @param classes
+     */
+    public void registerLambda(Class<?>... classes) {
+        for (Class<?> c : classes) {
+            for (var declaredMethod : c.getDeclaredMethods()) {
+                if (declaredMethod.getName().contains("$deserializeLambda$")) {
+                    hints.reflection().registerLambda(c, builder -> builder.onReachableType(c));
+                    break;
+                }
+            }
+        }
+    }
+
     public void runWithIgnoreIllegalArgument(Runnable runnable) {
         try {
             runnable.run();

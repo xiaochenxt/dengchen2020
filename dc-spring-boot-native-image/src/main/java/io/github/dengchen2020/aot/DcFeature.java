@@ -153,8 +153,13 @@ class DcFeature implements Feature {
         access.registerReachabilityHandler(duringAnalysisAccess -> {
             RuntimeSerialization.register(SerializedLambda.class);
             try {
-                Set<Class<?>> classes = featureUtils.collectClass(featureUtils.findMainPackages());
-                classes.forEach(featureUtils::registerSerializationLambdaCapturingClass);
+                Set<Class<?>> classes;
+                if (featureUtils.isPresent("org.springframework.boot.SpringApplication")) {
+                    classes = featureUtils.findMainClassesFromNativeImageProperties();
+                } else {
+                    classes = featureUtils.collectClass(featureUtils.findMainPackages());
+                }
+                featureUtils.registerSerializationLambdaCapturingClass(classes.toArray(EMPTY_CLASS_ARRAY));
             } catch (Exception ignored) {}
         }, SerializedLambda.class);
     }

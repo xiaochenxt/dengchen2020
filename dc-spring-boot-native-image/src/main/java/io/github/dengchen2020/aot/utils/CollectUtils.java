@@ -340,7 +340,7 @@ public class CollectUtils {
     }
 
     /**
-     * 从native-image.properties中获取启动类
+     * 从native-image.properties中获取启动类，SpringBoot应用必定会写入该属性（详见ContextAotProcessor#getDefaultNativeImageArguments(String)）
      * @return
      * @throws IOException
      */
