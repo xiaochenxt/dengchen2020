@@ -27,6 +27,7 @@ import org.springframework.beans.factory.support.RegisteredBean;
 import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -46,9 +47,10 @@ import java.util.*;
 import java.util.function.Function;
 
 /**
- * 解决mybatis-spring-boot-starter的native-image编译运行问题（同时支持mybatis-plus）
+ * 解决mybatis-spring-boot-starter的native-image编译运行问题
  */
 @ConditionalOnProperty(value = AbstractAotProcessor.AOT_PROCESSING, havingValue = "true")
+@ConditionalOnMissingClass(value = "com.baomidou.mybatisplus.core.conditions.Wrapper")
 @ConditionalOnClass(org.mybatis.spring.mapper.MapperFactoryBean.class)
 @ImportRuntimeHints(MyBatisNativeSpringConfiguration.MyBatisRuntimeHintsRegistrar.class)
 @Configuration(proxyBeanMethods = false)
@@ -128,14 +130,6 @@ public final class MyBatisNativeSpringConfiguration {
                     var vfs = env.getProperty("mybatis.configuration.vfs-impl");
                     if (vfs != null) {
                         hints.reflection().registerType(TypeReference.of(vfs), builder -> builder.withConstructor(Collections.emptyList(), ExecutableMode.INVOKE));
-                    }
-                    var mybatisPlusLogImpl = env.getProperty("mybatis-plus.configuration.log-impl");
-                    if (mybatisPlusLogImpl != null) {
-                        hints.reflection().registerType(TypeReference.of(mybatisPlusLogImpl), builder -> builder.withConstructor(stringParam, ExecutableMode.INVOKE));
-                    }
-                    var mybatisPlusVfs = env.getProperty("mybatis-plus.configuration.vfs-impl");
-                    if (mybatisPlusVfs != null) {
-                        hints.reflection().registerType(TypeReference.of(mybatisPlusVfs), builder -> builder.withConstructor(Collections.emptyList(), ExecutableMode.INVOKE));
                     }
                 } catch (BeansException ignored) {
 
