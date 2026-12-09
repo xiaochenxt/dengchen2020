@@ -1,7 +1,7 @@
 package io.github.dengchen2020.jpa.aot;
 
 import com.querydsl.core.types.EntityPath;
-import org.springframework.aot.hint.ReflectionHints;
+import io.github.dengchen2020.aot.utils.AotUtils;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
 import org.springframework.aot.hint.TypeReference;
@@ -14,7 +14,6 @@ import org.springframework.beans.factory.support.RegisteredBean;
 import org.springframework.util.ClassUtils;
 
 import java.util.ArrayList;
-import java.util.Map;
 
 /**
  * Q 类的字段元数据、匹配计划与 {@code EntityPathResolver} 都已在构建期生成，运行期不再反射 Q 类，
@@ -45,12 +44,9 @@ public class QuerydslHintsTrimmer implements RuntimeHintsRegistrar, BeanRegistra
         return (generationContext, unused) -> trim(generationContext.getRuntimeHints(), classLoader);
     }
 
-    @SuppressWarnings("unchecked")
     private static void trim(RuntimeHints hints, ClassLoader classLoader) {
         try {
-            var typesField = ReflectionHints.class.getDeclaredField("types");
-            typesField.setAccessible(true);
-            var types = (Map<TypeReference, ?>) typesField.get(hints.reflection());
+            var types = new AotUtils(hints, classLoader).getRawReflectionHints();
             var qTypes = new ArrayList<TypeReference>();
             for (var reference : types.keySet()) {
                 if (isQueryType(reference, classLoader)) qTypes.add(reference);

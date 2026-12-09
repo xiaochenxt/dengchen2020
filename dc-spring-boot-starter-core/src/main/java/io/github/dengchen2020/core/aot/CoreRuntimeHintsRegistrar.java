@@ -1,7 +1,6 @@
 package io.github.dengchen2020.core.aot;
 
 import io.github.dengchen2020.aot.utils.AotUtils;
-import io.github.dengchen2020.core.jdbc.Page;
 import io.github.dengchen2020.core.jdbc.PageParam;
 import io.github.dengchen2020.core.jdbc.SimplePage;
 import io.github.dengchen2020.core.jdbc.StatsPage;
@@ -21,7 +20,12 @@ public class CoreRuntimeHintsRegistrar implements RuntimeHintsRegistrar {
     @Override
     public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
         AotUtils aotUtils = AotUtils.newInstance(hints, classLoader);
-        aotUtils.registerReflection(Page.class,PageParam.class,SimplePage.class,StatsPage.class, SimpleUserAuthentication.class);
+        var reflection = hints.reflection();
+        aotUtils.registerReflection(PageParam.class,SimplePage.class,StatsPage.class, SimpleUserAuthentication.class);
+        reflection.registerType(PageParam.class, builder -> builder.onReachableType(PageParam.class));
+        reflection.registerType(SimplePage.class, builder -> builder.onReachableType(SimplePage.class));
+        reflection.registerType(StatsPage.class, builder -> builder.onReachableType(StatsPage.class));
+        reflection.registerType(SimpleUserAuthentication.class, builder -> builder.onReachableType(SimpleUserAuthentication.class));
         if (aotUtils.isPresent("jakarta.validation.ConstraintValidator")) {
             aotUtils.registerPattern(TypeReference.of("jakarta.validation.ConstraintValidator"),"ValidationMessages.properties","ValidationMessages*.properties");
             hints.reflection().registerTypes(TypeReference.listOf(AllowedValuesValidator.class,
