@@ -18,7 +18,7 @@ import java.util.Map;
  * JDK 与树模型类型由 Jackson 内建处理，直接排除。</p>
  */
 @NullMarked
-public final class RestClientAotProcessor implements BeanFactoryInitializationAotProcessor {
+final class RestClientAotProcessor implements BeanFactoryInitializationAotProcessor {
 
     static final String LABEL = "RestClient";
 

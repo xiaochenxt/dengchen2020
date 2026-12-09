@@ -20,7 +20,6 @@ class DcRuntimeHintsRegistrar implements RuntimeHintsRegistrar {
     @Override
     public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
         AotUtils aotUtils = new AotUtils(hints, classLoader);
-        staticResource(aotUtils);
         aotUtils.registerReflection(LinkedHashMap.class, HashMap.class, ArrayList.class, List.class, Map.class, Set.class, ConcurrentMap.class, ConcurrentHashMap.class, HashSet.class);
         caffeine(aotUtils);
         captcha(aotUtils);
@@ -32,14 +31,6 @@ class DcRuntimeHintsRegistrar implements RuntimeHintsRegistrar {
         geom(aotUtils);
         jackson(aotUtils);
         mybatis(aotUtils);
-    }
-
-    /**
-     * 静态资源注册
-     * @param aotUtils
-     */
-    private void staticResource(AotUtils aotUtils) {
-        aotUtils.registerPattern("static/*");
     }
 
     /**

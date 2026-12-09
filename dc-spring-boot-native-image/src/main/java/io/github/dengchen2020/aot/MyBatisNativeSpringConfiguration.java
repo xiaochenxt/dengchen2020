@@ -54,7 +54,7 @@ import java.util.function.Function;
 @ConditionalOnClass(org.mybatis.spring.mapper.MapperFactoryBean.class)
 @ImportRuntimeHints(MyBatisNativeSpringConfiguration.MyBatisRuntimeHintsRegistrar.class)
 @Configuration(proxyBeanMethods = false)
-public final class MyBatisNativeSpringConfiguration {
+final class MyBatisNativeSpringConfiguration {
 
     @ConditionalOnMissingBean(name = "myBatisBeanFactoryInitializationAotProcessor")
     @Bean

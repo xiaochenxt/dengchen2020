@@ -24,7 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * 其余（匿名/局部/嵌套/非 public 类）存类名。
  */
 @NullMarked
-public final class BakedClassFilter implements ClassFilter {
+final class BakedClassFilter implements ClassFilter {
 
     private final Set<Class<?>> knownTypes;
 

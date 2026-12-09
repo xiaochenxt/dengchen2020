@@ -13,14 +13,14 @@ import java.util.List;
  * @author xiaochen
  * @since 2025/5/23
  */
-public class JpaRuntimeHintsRegistrar implements RuntimeHintsRegistrar {
+class JpaRuntimeHintsRegistrar implements RuntimeHintsRegistrar {
 
     @Override
     public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
         AotUtils aotUtils = new AotUtils(hints, classLoader);
         aotUtils.registerReflection(builder -> builder.withMembers(MemberCategory.INVOKE_PUBLIC_METHODS), BaseJpaRepositoryExecutor.class, QuerydslJpaRepositoryExecutor.class);
         if (aotUtils.isPresent("com.querydsl.sql.SQLTemplates")) {
-            aotUtils.registerReflection(QuerydslJdbcRepositoryExecutor .class);
+            aotUtils.registerReflection(QuerydslJdbcRepositoryExecutor.class);
             aotUtils.registerPattern("keywords/*");
             aotUtils.registerReflectionIfPresent("com.querydsl.sql.SQLTemplates");
         }

@@ -35,7 +35,7 @@ import java.util.*;
  * @since 2026/12/7
  */
 @NullMarked
-public class ProjectionAotProcessor implements BeanFactoryInitializationAotProcessor {
+class ProjectionAotProcessor implements BeanFactoryInitializationAotProcessor {
 
     private static final Logger log = LoggerFactory.getLogger(ProjectionAotProcessor.class);
 

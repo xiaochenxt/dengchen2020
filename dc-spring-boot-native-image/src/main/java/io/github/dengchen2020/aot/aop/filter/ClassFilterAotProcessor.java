@@ -39,7 +39,7 @@ import java.util.*;
  */
 @Component
 @NullMarked
-public class ClassFilterAotProcessor implements BeanFactoryInitializationAotProcessor {
+class ClassFilterAotProcessor implements BeanFactoryInitializationAotProcessor {
 
     private static final Logger log = LoggerFactory.getLogger(ClassFilterAotProcessor.class);
 

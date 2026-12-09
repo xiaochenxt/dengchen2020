@@ -20,7 +20,7 @@ import java.util.*;
 
 /** 在 process-aot 中校验调用并生成直接属性操作，通过 initializer 在 refresh 前安装。 */
 @NullMarked
-public final class BeanUtilsAotProcessor implements BeanFactoryInitializationAotProcessor {
+final class BeanUtilsAotProcessor implements BeanFactoryInitializationAotProcessor {
 
     private static final Logger log = LoggerFactory.getLogger(BeanUtilsAotProcessor.class);
 

@@ -17,7 +17,7 @@ import java.util.Map;
  * <p>调用点类型必须能静态确定，否则构建期直接报错；JDK 与树模型类型由 Jackson 内建处理，直接排除。</p>
  */
 @NullMarked
-public final class JsonAotProcessor implements BeanFactoryInitializationAotProcessor {
+final class JsonAotProcessor implements BeanFactoryInitializationAotProcessor {
 
     static final String LABEL = "JsonUtils/JsonHelper";
 

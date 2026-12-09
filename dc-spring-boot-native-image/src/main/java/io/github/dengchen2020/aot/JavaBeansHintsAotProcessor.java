@@ -33,7 +33,7 @@ import java.util.Set;
 /**
  * 对启动类所在包及子包下所有符合 JavaBeans 规范的类和 Record 类注册反射 hints。(如果只使用dc库的工具是不需要这个的)
  */
-public class JavaBeansHintsAotProcessor implements BeanFactoryInitializationAotProcessor {
+class JavaBeansHintsAotProcessor implements BeanFactoryInitializationAotProcessor {
 
     private final BindingReflectionHintsRegistrar registrar = new BindingReflectionHintsRegistrar();
 

@@ -26,7 +26,7 @@ import org.springframework.core.env.Environment;
  * @author xiaochen
  * @since 2026/12/8
  */
-public final class AuthenticationTypeAotProcessor implements BeanFactoryInitializationAotProcessor {
+final class AuthenticationTypeAotProcessor implements BeanFactoryInitializationAotProcessor {
 
     private static final Logger log = LoggerFactory.getLogger(AuthenticationTypeAotProcessor.class);
 

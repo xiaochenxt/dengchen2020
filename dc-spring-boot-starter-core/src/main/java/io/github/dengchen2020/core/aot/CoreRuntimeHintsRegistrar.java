@@ -3,16 +3,15 @@ package io.github.dengchen2020.core.aot;
 import io.github.dengchen2020.aot.utils.AotUtils;
 import io.github.dengchen2020.core.security.principal.SimpleUserAuthentication;
 import io.github.dengchen2020.core.validation.*;
-import org.springframework.aot.hint.MemberCategory;
-import org.springframework.aot.hint.RuntimeHints;
-import org.springframework.aot.hint.RuntimeHintsRegistrar;
-import org.springframework.aot.hint.TypeReference;
+import org.springframework.aot.hint.*;
+
+import java.util.Collections;
 
 /**
  * @author xiaochen
  * @since 2025/5/23
  */
-public class CoreRuntimeHintsRegistrar implements RuntimeHintsRegistrar {
+class CoreRuntimeHintsRegistrar implements RuntimeHintsRegistrar {
 
     @Override
     public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
@@ -22,12 +21,21 @@ public class CoreRuntimeHintsRegistrar implements RuntimeHintsRegistrar {
         reflection.registerType(SimpleUserAuthentication.class, builder -> builder.onReachableType(SimpleUserAuthentication.class));
         if (aotUtils.isPresent("jakarta.validation.ConstraintValidator")) {
             aotUtils.registerPattern(TypeReference.of("jakarta.validation.ConstraintValidator"),"ValidationMessages.properties","ValidationMessages*.properties");
-            hints.reflection().registerTypes(TypeReference.listOf(AllowedValuesValidator.class,
-                            JsonObjectOrArrayValidator.class, JsonObjectValidator.class, JsonArrayValidator.class,
-                            NotEmptyAllowNullValidatorForString.class, NotEmptyValidatorForCollection.class, NotEmptyValidatorForCollectionString.class,
-                            AllowedValuesArrayValidator.class, AllowedValuesCollectionValidator.class),
-                    builder -> builder.onReachableType(TypeReference.of("jakarta.validation.ConstraintValidator"))
-                            .withMembers(MemberCategory.INVOKE_PUBLIC_CONSTRUCTORS));
+            hints.reflection().registerTypes(TypeReference.listOf(AllowedValuesValidator.class, AllowedValuesArrayValidator.class, AllowedValuesCollectionValidator.class),
+                    builder -> builder.onReachableType(AllowedValues.class).
+                    withConstructor(Collections.emptyList(), ExecutableMode.INVOKE));
+            hints.reflection().registerType(JsonObjectOrArrayValidator.class, builder -> builder.onReachableType(JsonObjectOrArray.class)
+                    .withConstructor(Collections.emptyList(), ExecutableMode.INVOKE));
+            hints.reflection().registerType(JsonObjectValidator.class, builder -> builder.onReachableType(JsonObject.class)
+                    .withConstructor(Collections.emptyList(), ExecutableMode.INVOKE));
+            hints.reflection().registerType(JsonArrayValidator.class, builder -> builder.onReachableType(JsonArray.class)
+                    .withConstructor(Collections.emptyList(), ExecutableMode.INVOKE));
+            hints.reflection().registerType(NotEmptyAllowNullValidatorForString.class, builder -> builder.onReachableType(NotEmptyAllowNull.class)
+                    .withConstructor(Collections.emptyList(), ExecutableMode.INVOKE));
+            hints.reflection().registerType(NotEmptyValidatorForCollection.class, builder -> builder.onReachableType(NotEmptyCollection.class)
+                    .withConstructor(Collections.emptyList(), ExecutableMode.INVOKE));
+            hints.reflection().registerType(NotEmptyValidatorForCollectionString.class, builder -> builder.onReachableType(NotEmptyCollection.class)
+                    .withConstructor(Collections.emptyList(), ExecutableMode.INVOKE));
         }
     }
 

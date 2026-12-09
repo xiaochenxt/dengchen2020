@@ -19,7 +19,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * BPP 自带的 advisor（方法校验 / 重试 / 并发限流）在 {@code AbstractAdvisingBeanPostProcessor} 的 protected 字段里，
  * 只能反射读——该字段在构建期由 {@link ClassFilterAotProcessor} 登记 hint。
  */
-public final class ClassFilterSupport {
+final class ClassFilterSupport {
 
     private static final Field ADVISOR_FIELD = advisorField();
 

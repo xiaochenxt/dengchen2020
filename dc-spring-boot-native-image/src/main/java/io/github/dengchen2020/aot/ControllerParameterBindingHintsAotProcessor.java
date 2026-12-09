@@ -16,7 +16,7 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
-public class ControllerParameterBindingHintsAotProcessor implements BeanFactoryInitializationAotProcessor {
+class ControllerParameterBindingHintsAotProcessor implements BeanFactoryInitializationAotProcessor {
 
     private final BindingReflectionHintsRegistrar registrar = new BindingReflectionHintsRegistrar();
 
