@@ -1,12 +1,10 @@
 package io.github.dengchen2020.aot.utils;
 
-import org.springframework.aot.hint.BindingReflectionHintsRegistrar;
-import org.springframework.aot.hint.RuntimeHints;
-import org.springframework.aot.hint.TypeHint;
-import org.springframework.aot.hint.TypeReference;
+import org.springframework.aot.hint.*;
 
 import java.io.Serializable;
 import java.util.Collection;
+import java.util.Map;
 import java.util.function.UnaryOperator;
 
 /**
@@ -36,6 +34,21 @@ public class AotUtils extends CollectUtils {
     }
 
     public static final BindingReflectionHintsRegistrar REGISTRAR = new BindingReflectionHintsRegistrar();
+
+    /**
+     * 获取原始的反射提示Map对象
+     */
+    @SuppressWarnings("unchecked")
+    public Map<TypeReference, TypeHint.Builder> getRawReflectionHints(){
+        try {
+            var typesField = ReflectionHints.class.getDeclaredField("types");
+            typesField.setAccessible(true);
+            return (Map<TypeReference, TypeHint.Builder>) typesField.get(hints.reflection());
+        } catch (Throwable e) {
+            System.err.println("org.springframework.aot.hint.ReflectionHints types field access failed: " + e);
+            return null;
+        }
+    }
 
     public void registerPattern(String... resources) {
         for (String resource : resources) {
