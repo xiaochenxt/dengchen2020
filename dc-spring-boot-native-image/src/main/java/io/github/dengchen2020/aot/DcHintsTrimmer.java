@@ -1,12 +1,11 @@
 package io.github.dengchen2020.aot;
 
-import org.springframework.aot.hint.ReflectionHints;
+import io.github.dengchen2020.aot.utils.AotUtils;
 import org.springframework.aot.hint.RuntimeHints;
 import org.springframework.aot.hint.RuntimeHintsRegistrar;
 import org.springframework.aot.hint.TypeReference;
 
 import java.io.IOException;
-import java.util.Map;
 import java.util.Properties;
 
 /**
@@ -19,16 +18,13 @@ public final class DcHintsTrimmer implements RuntimeHintsRegistrar {
 
     private static final String KEY = "dc.native.trim-property-editor-hints";
 
-    @SuppressWarnings("unchecked")
     @Override
     public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
         if (!isEnabled(classLoader)) {
             return;
         }
         try {
-            var typesField = ReflectionHints.class.getDeclaredField("types");
-            typesField.setAccessible(true);
-            Map<TypeReference, ?> types = (Map<TypeReference, ?>) typesField.get(hints.reflection());
+            var types = new AotUtils(hints, classLoader).getRawReflectionHints();
             types.remove(TypeReference.of("org.springframework.core.io.ResourceEditor"));
             types.remove(TypeReference.of("org.springframework.http.MediaTypeEditor"));
         } catch (Exception ignored) {
