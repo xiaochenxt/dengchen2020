@@ -7,20 +7,26 @@ import org.graalvm.nativeimage.hosted.RuntimeReflection;
 import org.graalvm.nativeimage.hosted.RuntimeSerialization;
 
 import java.awt.*;
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.lang.invoke.SerializedLambda;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 
-import static io.github.dengchen2020.aot.utils.CollectUtils.*;
+import static io.github.dengchen2020.aot.utils.CollectUtils.EMPTY_CLASS_ARRAY;
+import static io.github.dengchen2020.aot.utils.CollectUtils.debug;
 
 /**
  * 基本注册，解决了一些配置收集困难的场景
@@ -39,6 +45,42 @@ class DcFeature implements Feature {
     @Override
     public String getDescription() {
         return "Resolved some scenarios where collecting configurations was difficult";
+    }
+
+    /**
+     * 把各模块 AOT 生成的类设为构建期初始化，省掉运行期的一次性类初始化。
+     * <p>清单里逐个列出类名，逐个按类注册，不指定包名，避免把运行期用不到的类也拉进镜像。</p>
+     */
+    @Override
+    public void duringSetup(DuringSetupAccess access) {
+        var classes = new ArrayList<Class<?>>();
+        for (var name : readBuildTimeClassNames(access.getApplicationClassLoader())) {
+            var type = access.findClassByName(name);
+            if (type != null) classes.add(type);
+        }
+        if (!classes.isEmpty()) RuntimeClassInitialization.initializeAtBuildTime(classes.toArray(EMPTY_CLASS_ARRAY));
+    }
+
+    private static HashSet<String> readBuildTimeClassNames(ClassLoader classLoader) {
+        var names = new HashSet<String>();
+        try {
+            for (var resource : DcBuildTimeClasses.RESOURCES) {
+                var resources = classLoader.getResources(resource);
+                while (resources.hasMoreElements()) {
+                    try (var in = resources.nextElement().openStream();
+                         var reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+                        String line;
+                        while ((line = reader.readLine()) != null) {
+                            var name = line.trim();
+                            if (!name.isEmpty()) names.add(name);
+                        }
+                    }
+                }
+            }
+        } catch (IOException ignored) {
+            // 读不到清单时保持默认的运行期初始化
+        }
+        return names;
     }
 
     @Override

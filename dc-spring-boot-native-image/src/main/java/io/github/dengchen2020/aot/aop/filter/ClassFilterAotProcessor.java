@@ -1,5 +1,6 @@
 package io.github.dengchen2020.aot.aop.filter;
 
+import io.github.dengchen2020.aot.DcBuildTimeClasses;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -230,6 +231,8 @@ class ClassFilterAotProcessor implements BeanFactoryInitializationAotProcessor {
         public void applyTo(GenerationContext generationContext, BeanFactoryInitializationCode beanFactoryInitializationCode) {
             generationContext.getGeneratedFiles().addSourceFile(DATA_CLASS.toString(), dataSource(knownTypes, knownNames, eligible));
             generationContext.getGeneratedFiles().addSourceFile(REGISTRAR_CLASS.toString(), registrarSource());
+            // 生成类名清单，交给 DcFeature 在镜像构建期精确初始化
+            generationContext.getGeneratedFiles().addResourceFile(DcBuildTimeClasses.AOP, DATA_CLASS + "\n" + REGISTRAR_CLASS + "\n");
             // 运行期 ClassFilterSupport 要反射读 BPP 的 advisor 字段
             generationContext.getRuntimeHints().reflection().registerField(advisorField());
             GeneratedMethod method = beanFactoryInitializationCode.getMethods().add("registerAopClassFilters", builder -> builder

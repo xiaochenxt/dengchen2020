@@ -1,5 +1,6 @@
 package io.github.dengchen2020.core.aot;
 
+import io.github.dengchen2020.aot.DcBuildTimeClasses;
 import io.github.dengchen2020.core.utils.bean.BeanUtils;
 import io.github.dengchen2020.core.utils.bean.aot.BeanOperation.Kind;
 import org.jspecify.annotations.NullMarked;
@@ -100,6 +101,10 @@ final class BeanUtilsAotProcessor implements BeanFactoryInitializationAotProcess
             String simpleName = "BeanOperationsInstaller__Dc";
             String installer = packageName + "." + simpleName;
             files.addSourceFile(installer, BeanOperationSourceGenerator.installerSource(packageName, simpleName, operations));
+            var generated = new ArrayList<>(operations);
+            generated.add(installer);
+            // 生成类名清单，交给 native-image 模块的 DcFeature 在镜像构建期精确初始化
+            files.addResourceFile(DcBuildTimeClasses.CORE, String.join("\n", generated) + "\n");
             var method = initialization.getMethods().add("installDcBeanOperations", builder -> builder
                     .addModifiers(Modifier.PUBLIC, Modifier.STATIC)
                     .addStatement("$L.install()", installer));

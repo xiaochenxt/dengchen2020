@@ -1,6 +1,7 @@
 package io.github.dengchen2020.jpa.aot;
 
 import com.querydsl.core.types.Expression;
+import io.github.dengchen2020.aot.DcBuildTimeClasses;
 import io.github.dengchen2020.jpa.base.QuerydslJpaRepository;
 import io.github.dengchen2020.jpa.base.QuerydslPagingJpaRepository;
 import io.github.dengchen2020.jpa.querydsl.DcProjections;
@@ -284,6 +285,14 @@ class ProjectionAotProcessor implements BeanFactoryInitializationAotProcessor {
             var installer = PROJECTIONS_PACKAGE + "." + INSTALLER_SIMPLE_NAME;
             files.addSourceFile(installer, ProjectionSourceGenerator.installerSource(
                     PROJECTIONS_PACKAGE, INSTALLER_SIMPLE_NAME, projectionRegistry, entityMetaRegistry));
+            var generated = new ArrayList<>(creatorNames.values());
+            planNames.values().forEach(byPathType -> generated.addAll(byPathType.values()));
+            generated.addAll(metaNames.values());
+            generated.add(projectionRegistry);
+            generated.add(entityMetaRegistry);
+            generated.add(installer);
+            if (registerResolver) generated.add(entityPathResolver);
+            files.addResourceFile(DcBuildTimeClasses.JPA, String.join("\n", generated) + "\n");
             var method = beanFactoryInitializationCode.getMethods().add("installDcProjections", builder -> {
                 builder.addModifiers(Modifier.PUBLIC, Modifier.STATIC)
                         .addParameter(ConfigurableListableBeanFactory.class, BeanFactoryInitializationCode.BEAN_FACTORY_VARIABLE)
