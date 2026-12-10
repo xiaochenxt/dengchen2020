@@ -59,6 +59,24 @@
       "type": "java.lang.Boolean",
       "description": "process-aot 阶段容器中无 @HttpExchange 时是否移除 HTTP service 代理注册表，仅 AOT 处理期生效.",
       "defaultValue": true
+    },
+    {
+      "name": "dc.aot.auto-exclude.redis-listeners",
+      "type": "java.lang.Boolean",
+      "description": "process-aot 阶段容器中无 @RedisListener 时是否移除 Redis 监听器注解扫描基础设施，仅 AOT 处理期生效.",
+      "defaultValue": true
+    },
+    {
+      "name": "dc.aot.auto-exclude.resilient-methods",
+      "type": "java.lang.Boolean",
+      "description": "process-aot 阶段是否按 @Retryable / @ConcurrencyLimit 用量移除韧性方法基础设施，仅 AOT 处理期生效.",
+      "defaultValue": true
+    },
+    {
+      "name": "dc.aot.auto-exclude.ratelimiter",
+      "type": "java.lang.Boolean",
+      "description": "process-aot 阶段容器中无 @RateLimit 时是否移除生效的限流自动配置，仅 AOT 处理期生效.",
+      "defaultValue": true
     }
   ]
 }

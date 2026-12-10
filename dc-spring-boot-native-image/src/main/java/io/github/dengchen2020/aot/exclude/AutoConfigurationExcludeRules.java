@@ -62,7 +62,11 @@ final class AutoConfigurationExcludeRules {
             new PropertyRule("org.springframework.boot.autoconfigure.info.ProjectInfoAutoConfiguration",
                     List.of("spring.info"),
                     List.of("org.springframework.boot.info.GitProperties",
-                            "org.springframework.boot.info.BuildProperties")));
+                            "org.springframework.boot.info.BuildProperties")),
+            // 未配置 spring.netty 时构造器不做任何事，只剩一个懒加载排除过滤器
+            new PropertyRule("org.springframework.boot.netty.autoconfigure.NettyAutoConfiguration",
+                    List.of("spring.netty"),
+                    List.of("org.springframework.boot.netty.autoconfigure.NettyProperties")));
 
     private AutoConfigurationExcludeRules() {}
 

@@ -3,6 +3,7 @@ package io.github.dengchen2020.aot.exclude;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
+import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.beans.factory.support.AbstractBeanDefinition;
@@ -165,7 +166,14 @@ final class AotBeanSupport {
             var dependsOn = definition.getDependsOn();
             if (dependsOn == null) continue;
             var remaining = Arrays.stream(dependsOn).filter(name -> !name.equals(removedBeanName)).toArray(String[]::new);
-            if (remaining.length != dependsOn.length) definition.setDependsOn(remaining);
+            if (remaining.length == dependsOn.length) continue;
+            definition.setDependsOn(remaining);
+            // AOT 生成代码读的是合并定义，refresh 期间已缓存了旧值，必须同步修改
+            try {
+                beanFactory.getMergedBeanDefinition(beanName).setDependsOn(remaining);
+            } catch (NoSuchBeanDefinitionException ignored) {
+                // 定义已不存在时忽略
+            }
         }
     }
 

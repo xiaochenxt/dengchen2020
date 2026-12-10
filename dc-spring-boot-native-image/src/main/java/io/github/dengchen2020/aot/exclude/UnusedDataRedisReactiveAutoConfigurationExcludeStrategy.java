@@ -1,0 +1,38 @@
+package io.github.dengchen2020.aot.exclude;
+
+import java.util.Collection;
+import java.util.List;
+
+/**
+ * 内置策略：用户代码未引用响应式 Redis 模板类型时，排除 {@code DataRedisReactiveAutoConfiguration}。
+ * <p>该自动配置只提供 {@code reactiveRedisTemplate} 与 {@code reactiveStringRedisTemplate} 两个 bean；
+ * 判定依据是用户包（含同包名的业务二方库）字节码中是否引用这些类型（含可注入的接口）。
+ * 用户包为空时不做任何判定。</p>
+ *
+ * @author xiaochen
+ * @since 2026/12/10
+ */
+public final class UnusedDataRedisReactiveAutoConfigurationExcludeStrategy implements AutoConfigurationExcludeStrategy {
+
+    private static final String AUTO_CONFIGURATION =
+            "org.springframework.boot.data.redis.autoconfigure.DataRedisReactiveAutoConfiguration";
+
+    private static final List<String> REACTIVE_REDIS_TYPES = List.of(
+            "org.springframework.data.redis.core.ReactiveRedisTemplate",
+            "org.springframework.data.redis.core.ReactiveStringRedisTemplate",
+            "org.springframework.data.redis.core.ReactiveRedisOperations",
+            "org.springframework.data.redis.core.ReactiveStringRedisOperations");
+
+    private static final List<String> PROVIDED_TYPES = List.of(
+            "org.springframework.data.redis.core.ReactiveRedisTemplate",
+            "org.springframework.data.redis.core.ReactiveStringRedisTemplate");
+
+    @Override
+    public Collection<AutoConfigurationExclusion> getExclusions(AutoConfigurationExcludeContext context) {
+        if (context.basePackages().isEmpty()) return List.of();
+        if (context.isAnyTypeReferenced(REACTIVE_REDIS_TYPES)) return List.of();
+        if (!context.isPresent(AUTO_CONFIGURATION)) return List.of();
+        return List.of(new AutoConfigurationExclusion(AUTO_CONFIGURATION, PROVIDED_TYPES));
+    }
+
+}
