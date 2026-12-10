@@ -4,4 +4,18 @@ io.github.dengchen2020.aot.DcRuntimeHintsRegistrar
 
 org.springframework.beans.factory.aot.BeanFactoryInitializationAotProcessor=\
 io.github.dengchen2020.aot.ControllerParameterBindingHintsAotProcessor,\
-io.github.dengchen2020.aot.aop.filter.ClassFilterAotProcessor
+io.github.dengchen2020.aot.aop.filter.ClassFilterAotProcessor,\
+io.github.dengchen2020.aot.exclude.AutoConfigurationExcludeAotProcessor,\
+io.github.dengchen2020.aot.exclude.EventListenerProcessorExcludeAotProcessor,\
+io.github.dengchen2020.aot.exclude.ScheduledAsyncProcessorExcludeAotProcessor,\
+io.github.dengchen2020.aot.exclude.CacheAnnotationProcessorExcludeAotProcessor,\
+io.github.dengchen2020.aot.exclude.Jackson2HttpMessageConvertersExcludeAotProcessor,\
+io.github.dengchen2020.aot.exclude.DatabaseInitializationDependencyExcludeAotProcessor,\
+io.github.dengchen2020.aot.exclude.HttpServiceRegistryExcludeAotProcessor
+
+io.github.dengchen2020.aot.exclude.AutoConfigurationExcludeStrategy=\
+io.github.dengchen2020.aot.exclude.UnusedBeanAutoConfigurationExcludeStrategy,\
+io.github.dengchen2020.aot.exclude.UnconfiguredPropertyAutoConfigurationExcludeStrategy,\
+io.github.dengchen2020.aot.exclude.UnusedCacheAutoConfigurationExcludeStrategy,\
+io.github.dengchen2020.aot.exclude.UnusedAmqpAutoConfigurationExcludeStrategy,\
+io.github.dengchen2020.aot.exclude.UnusedHttpServiceAutoConfigurationExcludeStrategy

@@ -6,6 +6,59 @@
       "type": "java.lang.Boolean",
       "description": "大部分用户用不到@Value绑定MediaType却为此引入AWT，为true则移除掉对应的反射注册.",
       "defaultValue": true
+    },
+    {
+      "name": "dc.aot.auto-exclude.enabled",
+      "type": "java.lang.Boolean",
+      "description": "process-aot 阶段是否启用自动配置排除策略，仅 AOT 处理期生效.",
+      "defaultValue": true
+    },
+    {
+      "name": "dc.aot.auto-exclude.keep",
+      "type": "java.util.List<java.lang.String>",
+      "description": "强制保留的自动配置类全限定名，不参与任何策略的判定结果."
+    },
+    {
+      "name": "dc.aot.auto-exclude.event-listener",
+      "type": "java.lang.Boolean",
+      "description": "process-aot 阶段容器中无 @EventListener 方法时是否移除事件监听注解处理器，仅 AOT 处理期生效.",
+      "defaultValue": true
+    },
+    {
+      "name": "dc.aot.auto-exclude.scheduling",
+      "type": "java.lang.Boolean",
+      "description": "process-aot 阶段容器中无 @Scheduled 方法时是否移除定时任务注解处理器，仅 AOT 处理期生效.",
+      "defaultValue": true
+    },
+    {
+      "name": "dc.aot.auto-exclude.async",
+      "type": "java.lang.Boolean",
+      "description": "process-aot 阶段容器中无 @Async 时是否移除异步注解处理器，仅 AOT 处理期生效.",
+      "defaultValue": true
+    },
+    {
+      "name": "dc.aot.auto-exclude.cache-annotations",
+      "type": "java.lang.Boolean",
+      "description": "process-aot 阶段容器中无 Spring Cache 注解时是否移除缓存注解切面，仅 AOT 处理期生效.",
+      "defaultValue": true
+    },
+    {
+      "name": "dc.aot.auto-exclude.jackson2-http-message-converters",
+      "type": "java.lang.Boolean",
+      "description": "process-aot 阶段是否移除 Jackson2 的 HTTP 消息转换器配置，仅 AOT 处理期生效.",
+      "defaultValue": true
+    },
+    {
+      "name": "dc.aot.auto-exclude.sql-init-dependency",
+      "type": "java.lang.Boolean",
+      "description": "process-aot 阶段未配置 spring.sql.init 时是否移除数据库初始化依赖处理器，仅 AOT 处理期生效.",
+      "defaultValue": true
+    },
+    {
+      "name": "dc.aot.auto-exclude.http-service",
+      "type": "java.lang.Boolean",
+      "description": "process-aot 阶段容器中无 @HttpExchange 时是否移除 HTTP service 代理注册表，仅 AOT 处理期生效.",
+      "defaultValue": true
     }
   ]
 }
