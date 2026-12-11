@@ -19,30 +19,6 @@
       "description": "强制保留的自动配置类全限定名，不参与任何策略的判定结果."
     },
     {
-      "name": "dc.aot.auto-exclude.event-listener",
-      "type": "java.lang.Boolean",
-      "description": "process-aot 阶段容器中无 @EventListener 方法时是否移除事件监听注解处理器，仅 AOT 处理期生效.",
-      "defaultValue": true
-    },
-    {
-      "name": "dc.aot.auto-exclude.scheduling",
-      "type": "java.lang.Boolean",
-      "description": "process-aot 阶段容器中无 @Scheduled 方法时是否移除定时任务注解处理器，仅 AOT 处理期生效.",
-      "defaultValue": true
-    },
-    {
-      "name": "dc.aot.auto-exclude.async",
-      "type": "java.lang.Boolean",
-      "description": "process-aot 阶段容器中无 @Async 时是否移除异步注解处理器，仅 AOT 处理期生效.",
-      "defaultValue": true
-    },
-    {
-      "name": "dc.aot.auto-exclude.cache-annotations",
-      "type": "java.lang.Boolean",
-      "description": "process-aot 阶段容器中无 Spring Cache 注解时是否移除缓存注解切面，仅 AOT 处理期生效.",
-      "defaultValue": true
-    },
-    {
       "name": "dc.aot.auto-exclude.jackson2-http-message-converters",
       "type": "java.lang.Boolean",
       "description": "process-aot 阶段是否移除 Jackson2 的 HTTP 消息转换器配置，仅 AOT 处理期生效.",
@@ -58,30 +34,6 @@
       "name": "dc.aot.auto-exclude.http-service",
       "type": "java.lang.Boolean",
       "description": "process-aot 阶段容器中无 @HttpExchange 时是否移除 HTTP service 代理注册表，仅 AOT 处理期生效.",
-      "defaultValue": true
-    },
-    {
-      "name": "dc.aot.auto-exclude.redis-listeners",
-      "type": "java.lang.Boolean",
-      "description": "process-aot 阶段容器中无 @RedisListener 时是否移除 Redis 监听器注解扫描基础设施，仅 AOT 处理期生效.",
-      "defaultValue": true
-    },
-    {
-      "name": "dc.aot.auto-exclude.resilient-methods",
-      "type": "java.lang.Boolean",
-      "description": "process-aot 阶段是否按 @Retryable / @ConcurrencyLimit 用量移除韧性方法基础设施，仅 AOT 处理期生效.",
-      "defaultValue": true
-    },
-    {
-      "name": "dc.aot.auto-exclude.ratelimiter",
-      "type": "java.lang.Boolean",
-      "description": "process-aot 阶段容器中无 @RateLimit 时是否移除生效的限流自动配置，仅 AOT 处理期生效.",
-      "defaultValue": true
-    },
-    {
-      "name": "dc.aot.auto-exclude.validated",
-      "type": "java.lang.Boolean",
-      "description": "process-aot 阶段容器中无 @Validated 时是否移除方法校验后处理器，仅 AOT 处理期生效.",
       "defaultValue": true
     },
     {
