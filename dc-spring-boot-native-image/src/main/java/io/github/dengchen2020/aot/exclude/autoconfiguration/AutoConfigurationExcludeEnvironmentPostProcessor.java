@@ -51,6 +51,9 @@ public final class AutoConfigurationExcludeEnvironmentPostProcessor implements E
     /** 本处理器实际排除的自动配置类 → 其提供的类型，交给校验阶段使用。 */
     static final String APPLIED = "dc.aot.auto-exclude.applied";
 
+    /** 被排除自动配置需要一并移除的反射提示类型 → 所属自动配置类，交给 AOT 阶段使用。 */
+    public static final String HINT_TYPES = "dc.aot.auto-exclude.hint-types";
+
     /** 承载排除结果的属性源名，校验阶段据此读取，避免用户伪造。 */
     static final String SOURCE_NAME = "dcAotAutoExclude";
 
@@ -68,11 +71,15 @@ public final class AutoConfigurationExcludeEnvironmentPostProcessor implements E
         var keep = names(environment, KEEP);
         var context = new DefaultAutoConfigurationExcludeContext(environment, classLoader, basePackages(application));
         var applied = new LinkedHashMap<String, List<String>>();
+        var hintTypes = new LinkedHashMap<String, List<String>>();
         for (var strategy : loadStrategies(classLoader)) {
             for (var exclusion : strategy.getExclusions(context)) {
                 var autoConfiguration = exclusion.autoConfiguration();
                 if (keep.contains(autoConfiguration) || !context.isPresent(autoConfiguration)) continue;
                 applied.putIfAbsent(autoConfiguration, exclusion.types());
+                if (!exclusion.hintTypes().isEmpty()) {
+                    hintTypes.putIfAbsent(autoConfiguration, exclusion.hintTypes());
+                }
             }
         }
         if (applied.isEmpty()) return;
@@ -81,7 +88,13 @@ public final class AutoConfigurationExcludeEnvironmentPostProcessor implements E
         var source = new HashMap<String, Object>();
         source.put(EXCLUDE_PROPERTY, String.join(",", merged));
         source.put(APPLIED, applied);
+        source.put(HINT_TYPES, hintTypes);
         environment.getPropertySources().addFirst(new MapPropertySource(SOURCE_NAME, source));
+        // 供 RuntimeHintsRegistrar 阶段（无法访问 Environment）读取需要移除的反射提示
+        var removedHints = hintTypes.values().stream().flatMap(List::stream).distinct().toList();
+        if (!removedHints.isEmpty()) {
+            System.setProperty(HINT_TYPES, String.join(",", removedHints));
+        }
         log.info("[dc-aot] 已排除未使用的自动配置：" + applied.keySet());
     }
 

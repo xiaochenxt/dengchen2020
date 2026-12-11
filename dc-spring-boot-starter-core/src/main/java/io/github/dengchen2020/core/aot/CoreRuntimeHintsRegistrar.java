@@ -6,6 +6,7 @@ import io.github.dengchen2020.core.validation.*;
 import org.springframework.aot.hint.*;
 
 import java.util.Collections;
+import java.util.List;
 
 /**
  * @author xiaochen
@@ -36,6 +37,11 @@ class CoreRuntimeHintsRegistrar implements RuntimeHintsRegistrar {
                     .withConstructor(Collections.emptyList(), ExecutableMode.INVOKE));
             hints.reflection().registerType(NotEmptyValidatorForCollectionString.class, builder -> builder.onReachableType(NotEmptyCollection.class)
                     .withConstructor(Collections.emptyList(), ExecutableMode.INVOKE));
+        }
+        var rawReflectionHints = aotUtils.getRawReflectionHints();
+        if (rawReflectionHints != null) {
+            var removeList = List.of("org.springframework.http.client.SimpleClientHttpRequestFactory");
+            removeList.forEach(c -> rawReflectionHints.remove(TypeReference.of(c)));
         }
     }
 

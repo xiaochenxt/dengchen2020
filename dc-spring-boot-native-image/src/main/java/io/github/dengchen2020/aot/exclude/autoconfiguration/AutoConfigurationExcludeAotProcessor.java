@@ -96,10 +96,12 @@ final class AutoConfigurationExcludeAotProcessor implements BeanFactoryInitializ
             var constructorInjected = factoryMethod == null && !hasFactoryMethod(definition);
             scanInjectionPoints(beanType, beanName, owners, conflicts, constructorInjected);
         }
-        if (conflicts.isEmpty()) return null;
-        throw new IllegalStateException("[dc-aot] 自动配置排除校验失败，以下 bean 仍依赖已被排除的自动配置提供的类型：\n"
-                + String.join("\n", conflicts)
-                + "\n请在 " + AutoConfigurationExcludeEnvironmentPostProcessor.KEEP + " 中保留对应自动配置，或移除这些依赖。");
+        if (!conflicts.isEmpty()) {
+            throw new IllegalStateException("[dc-aot] 自动配置排除校验失败，以下 bean 仍依赖已被排除的自动配置提供的类型：\n"
+                    + String.join("\n", conflicts)
+                    + "\n请在 " + AutoConfigurationExcludeEnvironmentPostProcessor.KEEP + " 中保留对应自动配置，或移除这些依赖。");
+        }
+        return null;
     }
 
     /**

@@ -5,6 +5,7 @@ import org.springframework.aot.hint.*;
 import java.io.Serializable;
 import java.util.Collection;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.UnaryOperator;
 
 /**
@@ -47,6 +48,21 @@ public class AotUtils extends CollectUtils {
         } catch (Throwable e) {
             System.err.println("org.springframework.aot.hint.ReflectionHints types field access failed: " + e);
             return null;
+        }
+    }
+
+    /**
+     * 反射访问 {@link ProxyHints} 内部的 JDK 代理集合，用于移除已排除自动配置注册的代理提示。
+     */
+    @SuppressWarnings("unchecked")
+    public Set<JdkProxyHint> getRawJdkProxies() {
+        try {
+            var proxiesField = ProxyHints.class.getDeclaredField("jdkProxies");
+            proxiesField.setAccessible(true);
+            return (Set<JdkProxyHint>) proxiesField.get(hints.proxies());
+        } catch (Throwable e) {
+            System.err.println("org.springframework.aot.hint.ProxyHints jdkProxies field access failed: " + e);
+            return Set.of();
         }
     }
 

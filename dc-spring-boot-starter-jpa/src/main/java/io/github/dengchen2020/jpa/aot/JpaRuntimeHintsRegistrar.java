@@ -19,6 +19,12 @@ class JpaRuntimeHintsRegistrar implements RuntimeHintsRegistrar {
     public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
         AotUtils aotUtils = new AotUtils(hints, classLoader);
         aotUtils.registerReflection(builder -> builder.withMembers(MemberCategory.INVOKE_PUBLIC_METHODS), BaseJpaRepositoryExecutor.class, QuerydslJpaRepositoryExecutor.class);
+        var rawReflectionHints = aotUtils.getRawReflectionHints();
+        if (rawReflectionHints != null) {
+            var removeList = List.of("org.springframework.data.querydsl.ReactiveQuerydslPredicateExecutor",
+                    "org.springframework.data.repository.query.ReactiveQueryByExampleExecutor");
+            removeList.forEach(c -> rawReflectionHints.remove(TypeReference.of(c)));
+        }
         if (aotUtils.isPresent("com.querydsl.sql.SQLTemplates")) {
             aotUtils.registerReflection(QuerydslJdbcRepositoryExecutor.class);
             aotUtils.registerPattern("keywords/*");
