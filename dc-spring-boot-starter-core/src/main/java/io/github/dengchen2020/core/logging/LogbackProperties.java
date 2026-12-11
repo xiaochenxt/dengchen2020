@@ -11,7 +11,7 @@ import java.time.Duration;
  * @since 2026/7/25
  */
 @ConfigurationProperties("dc.logback.async")
-public class LogbackProperties {
+class LogbackProperties {
 
     /**
      * 是否启用异步日志
