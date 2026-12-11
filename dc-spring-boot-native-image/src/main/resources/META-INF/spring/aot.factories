@@ -10,6 +10,7 @@ io.github.dengchen2020.aot.exclude.config.Jackson2HttpMessageConvertersExcludeAo
 io.github.dengchen2020.aot.exclude.config.DatabaseInitializationDependencyExcludeAotProcessor,\
 io.github.dengchen2020.aot.exclude.config.RateLimiterAutoConfigurationExcludeAotProcessor,\
 io.github.dengchen2020.aot.exclude.config.UnusedMessageAutoConfigurationExcludeAotProcessor,\
+io.github.dengchen2020.aot.exclude.config.UnusedJsonbAutoConfigurationExcludeAotProcessor,\
 io.github.dengchen2020.aot.exclude.annotation.HttpServiceRegistryExcludeAotProcessor,\
 io.github.dengchen2020.aot.exclude.annotation.AspectJAdvisorsExcludeAotProcessor,\
 io.github.dengchen2020.aot.exclude.annotation.EventListenerProcessorExcludeAotProcessor

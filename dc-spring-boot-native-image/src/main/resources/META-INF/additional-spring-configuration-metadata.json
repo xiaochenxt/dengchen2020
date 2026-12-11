@@ -37,6 +37,12 @@
       "defaultValue": true
     },
     {
+      "name": "dc.aot.auto-exclude.jsonb",
+      "type": "java.lang.Boolean",
+      "description": "process-aot 阶段没有任何 bean 注入 Jsonb 时是否移除 Jsonb 自动配置，仅 AOT 处理期生效.",
+      "defaultValue": true
+    },
+    {
       "name": "dc.aot.auto-exclude.message",
       "type": "java.lang.Boolean",
       "description": "process-aot 阶段飞书/钉钉/微信三个消息客户端均未被注入时是否移除消息自动配置，仅 AOT 处理期生效.",
