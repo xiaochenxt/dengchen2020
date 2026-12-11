@@ -26,7 +26,8 @@ public final class AsyncLoggingContextInitializer implements ApplicationContextI
         var environment = applicationContext.getEnvironment();
         if (!environment.getProperty("dc.logback.async.enabled", Boolean.class, false)) return;
         if (!(LoggerFactory.getILoggerFactory() instanceof LoggerContext loggerContext)) return;
-        var properties = loadProperties(environment);
+        var properties = new LogbackProperties();
+        loadProperties(properties, environment);
         var logger = loggerContext.getLogger(LoggingSystem.ROOT_LOGGER_NAME);
         var it = logger.iteratorForAppenders();
         while (it.hasNext()) {
@@ -46,8 +47,7 @@ public final class AsyncLoggingContextInitializer implements ApplicationContextI
         }
     }
 
-    private static LogbackProperties loadProperties(Environment environment) {
-        var properties = new LogbackProperties();
+    private static void loadProperties(LogbackProperties properties, Environment environment) {
         var queueSize = environment.getProperty("dc.logback.async.queue-size", Integer.class);
         if (queueSize != null) properties.setQueueSize(queueSize);
         var discardingThreshold = environment.getProperty("dc.logback.async.discarding-threshold", Integer.class);
@@ -56,7 +56,6 @@ public final class AsyncLoggingContextInitializer implements ApplicationContextI
         if (discardingIncludeInfo != null) properties.setDiscardingIncludeInfo(discardingIncludeInfo);
         var maxFlushTime = environment.getProperty("dc.logback.async.max-flush-time", Duration.class);
         if (maxFlushTime != null) properties.setMaxFlushTime(maxFlushTime);
-        return properties;
     }
 
     /**
