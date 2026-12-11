@@ -1,5 +1,6 @@
-package io.github.dengchen2020.aot.exclude;
+package io.github.dengchen2020.aot.exclude.annotation;
 
+import io.github.dengchen2020.aot.exclude.AotBeanSupport;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;

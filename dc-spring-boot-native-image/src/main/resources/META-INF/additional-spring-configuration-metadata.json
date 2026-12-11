@@ -31,6 +31,12 @@
       "defaultValue": true
     },
     {
+      "name": "dc.aot.auto-exclude.event-listener",
+      "type": "java.lang.Boolean",
+      "description": "process-aot 阶段容器中无 @EventListener 方法时是否移除事件监听注解处理器，仅 AOT 处理期生效.",
+      "defaultValue": true
+    },
+    {
       "name": "dc.aot.auto-exclude.http-service",
       "type": "java.lang.Boolean",
       "description": "process-aot 阶段容器中无 @HttpExchange 时是否移除 HTTP service 代理注册表，仅 AOT 处理期生效.",

@@ -1,5 +1,6 @@
-package io.github.dengchen2020.aot.exclude;
+package io.github.dengchen2020.aot.exclude.autoconfiguration;
 
+import io.github.dengchen2020.aot.exclude.AutoConfigurationExcludeContext;
 import org.jspecify.annotations.NullMarked;
 import org.springframework.core.env.Environment;
 import org.springframework.util.ClassUtils;

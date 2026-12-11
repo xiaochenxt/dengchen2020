@@ -1,5 +1,6 @@
-package io.github.dengchen2020.aot.exclude;
+package io.github.dengchen2020.aot.exclude.autoconfiguration;
 
+import io.github.dengchen2020.aot.exclude.AotBeanSupport;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

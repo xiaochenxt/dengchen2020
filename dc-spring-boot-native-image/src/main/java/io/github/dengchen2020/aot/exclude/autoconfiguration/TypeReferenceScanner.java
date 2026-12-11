@@ -1,4 +1,4 @@
-package io.github.dengchen2020.aot.exclude;
+package io.github.dengchen2020.aot.exclude.autoconfiguration;
 
 import org.springframework.asm.AnnotationVisitor;
 import org.springframework.asm.ClassReader;

@@ -1,5 +1,6 @@
-package io.github.dengchen2020.aot.exclude;
+package io.github.dengchen2020.aot.exclude.config;
 
+import io.github.dengchen2020.aot.exclude.AotBeanSupport;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -12,7 +13,6 @@ import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.core.Ordered;
 import org.springframework.core.env.Environment;
 
-import java.util.Arrays;
 import java.util.List;
 
 /**

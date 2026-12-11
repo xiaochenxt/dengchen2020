@@ -1,4 +1,4 @@
-package io.github.dengchen2020.aot.exclude;
+package io.github.dengchen2020.aot.exclude.autoconfiguration;
 
 import java.util.List;
 

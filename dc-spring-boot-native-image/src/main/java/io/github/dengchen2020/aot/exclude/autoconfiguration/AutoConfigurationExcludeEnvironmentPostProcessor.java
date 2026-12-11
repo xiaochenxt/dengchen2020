@@ -1,5 +1,6 @@
-package io.github.dengchen2020.aot.exclude;
+package io.github.dengchen2020.aot.exclude.autoconfiguration;
 
+import io.github.dengchen2020.aot.exclude.AutoConfigurationExcludeStrategy;
 import org.apache.commons.logging.Log;
 import org.jspecify.annotations.NullMarked;
 import org.springframework.beans.factory.aot.AotServices;

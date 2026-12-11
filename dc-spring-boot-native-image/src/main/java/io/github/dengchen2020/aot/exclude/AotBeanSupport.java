@@ -3,6 +3,7 @@ package io.github.dengchen2020.aot.exclude;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
+import org.springframework.aop.framework.AopProxyUtils;
 import org.springframework.beans.factory.FactoryBean;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.beans.factory.config.BeanDefinition;
@@ -39,7 +40,7 @@ import java.util.Set;
  * @since 2026/12/10
  */
 @NullMarked
-final class AotBeanSupport {
+public final class AotBeanSupport {
 
     /** 标识注入点的注解，按类名匹配以避免依赖 jakarta/javax 注解。 */
     private static final Set<String> INJECTION_ANNOTATIONS = Set.of(
@@ -54,7 +55,7 @@ final class AotBeanSupport {
     /**
      * @return bean 定义是否归属给定配置类：配置类自身，或工厂方法确实声明在该配置类上的 {@code @Bean} 产物
      */
-    static boolean belongsToConfiguration(ConfigurableListableBeanFactory beanFactory, String beanName,
+    public static boolean belongsToConfiguration(ConfigurableListableBeanFactory beanFactory, String beanName,
                                           String configurationClassName) {
         var definition = beanFactory.getBeanDefinition(beanName);
         if (!(definition instanceof AbstractBeanDefinition abstractDefinition)) return false;
@@ -73,7 +74,7 @@ final class AotBeanSupport {
     /**
      * @return bean 定义声明的工厂方法，无法定位时返回 null
      */
-    static @Nullable Method factoryMethod(ConfigurableListableBeanFactory beanFactory, String beanName) {
+    public static @Nullable Method factoryMethod(ConfigurableListableBeanFactory beanFactory, String beanName) {
         var definition = beanFactory.getBeanDefinition(beanName);
         if (definition instanceof RootBeanDefinition root) {
             var resolved = root.getResolvedFactoryMethod();
@@ -127,7 +128,7 @@ final class AotBeanSupport {
     /**
      * @return 容器中所有 bean 定义的类型，任一类型无法确定时返回 null
      */
-    static @Nullable List<Class<?>> beanTypes(ConfigurableListableBeanFactory beanFactory, Logger log, String reason) {
+    public static @Nullable List<Class<?>> beanTypes(ConfigurableListableBeanFactory beanFactory, Logger log, String reason) {
         var types = new ArrayList<Class<?>>();
         for (var beanName : beanFactory.getBeanDefinitionNames()) {
             try {
@@ -138,6 +139,13 @@ final class AotBeanSupport {
                 if (factoryMethod != null && factoryMethod.getReturnType().isInterface()) {
                     var actualType = beanFactory.getType(beanName);
                     if (actualType != null && !actualType.equals(type)) types.add(actualType);
+                }
+                // 已创建单例的运行期 target 类：与 Spring 的 AopProxyUtils.ultimateTargetClass(bean) 同语义，
+                // 覆盖 AOP 代理与 FactoryBean 产品（如 Repository 代理的 target 是 SimpleJpaRepository）
+                var singleton = beanFactory.getSingleton(beanName);
+                if (singleton != null) {
+                    var targetClass = AopProxyUtils.ultimateTargetClass(singleton);
+                    if (!targetClass.equals(type)) types.add(targetClass);
                 }
             } catch (RuntimeException e) {
                 log.debug("[dc-aot] 无法确定 bean 类型，{}：{}", reason, beanName, e);
@@ -153,7 +161,7 @@ final class AotBeanSupport {
      * {@code java.lang.Class}，因此优先用工厂方法返回类型，其次用 bean 定义的类名。</p>
      * <p>FactoryBean 定义的产品类型才是 bean 的实际类型，工厂类上的注解不属于产品，优先取容器推导的产品类型。</p>
      */
-    static @Nullable Class<?> resolveType(ConfigurableListableBeanFactory beanFactory, String beanName) {
+    public static @Nullable Class<?> resolveType(ConfigurableListableBeanFactory beanFactory, String beanName) {
         var factoryMethod = factoryMethod(beanFactory, beanName);
         if (factoryMethod != null) return factoryMethod.getReturnType();
         if (beanFactory.getBeanDefinition(beanName) instanceof AbstractBeanDefinition abstractDefinition) {
@@ -177,7 +185,7 @@ final class AotBeanSupport {
     /**
      * @return 类型自身、父类链或接口上是否标注了指定注解，与 {@code AnnotationClassFilter(checkInherited=true)} 语义一致
      */
-    static boolean hasTypeAnnotation(Class<?> type, Class<? extends Annotation> annotationType) {
+    public static boolean hasTypeAnnotation(Class<?> type, Class<? extends Annotation> annotationType) {
         for (var current = type; current != null && current != Object.class; current = current.getSuperclass()) {
             if (AnnotatedElementUtils.hasAnnotation(current, annotationType)) return true;
         }
@@ -190,7 +198,7 @@ final class AotBeanSupport {
     /**
      * @return 类型自身、父类链与所有接口声明的方法
      */
-    static List<Method> allMethods(Class<?> type) {
+    public static List<Method> allMethods(Class<?> type) {
         var methods = new ArrayList<Method>();
         for (var current = type; current != null && current != Object.class; current = current.getSuperclass()) {
             methods.addAll(Arrays.asList(current.getDeclaredMethods()));
@@ -204,7 +212,7 @@ final class AotBeanSupport {
     /**
      * @return 给定属性前缀下是否存在任何配置，覆盖配置文件、系统属性与环境变量
      */
-    static boolean isAnyPropertyConfigured(Environment environment, List<String> propertyPrefixes) {
+    public static boolean isAnyPropertyConfigured(Environment environment, List<String> propertyPrefixes) {
         var prefixes = propertyPrefixes.stream().map(ConfigurationPropertyName::of).toList();
         for (var source : ConfigurationPropertySources.get(environment)) {
             if (!(source instanceof IterableConfigurationPropertySource iterable)) continue;
@@ -220,7 +228,7 @@ final class AotBeanSupport {
     /**
      * @return bean 定义声明了工厂方法（实例不由 Spring 构造器注入）
      */
-    static boolean hasFactoryMethod(BeanDefinition definition) {
+    public static boolean hasFactoryMethod(BeanDefinition definition) {
         if (!(definition instanceof AbstractBeanDefinition abstractDefinition)) return false;
         return abstractDefinition.getFactoryMethodName() != null || abstractDefinition.getInstanceSupplier() != null;
     }
@@ -228,7 +236,7 @@ final class AotBeanSupport {
     /**
      * 同时写入原始定义与合并定义的属性：AOT 生成代码读的是合并定义，refresh 期已缓存旧值
      */
-    static void addPropertyValue(ConfigurableListableBeanFactory beanFactory, String beanName,
+    public static void addPropertyValue(ConfigurableListableBeanFactory beanFactory, String beanName,
                                  String propertyName, Object value) {
         if (beanFactory.getBeanDefinition(beanName) instanceof AbstractBeanDefinition abstractDefinition) {
             abstractDefinition.getPropertyValues().add(propertyName, value);
@@ -243,7 +251,7 @@ final class AotBeanSupport {
     /**
      * 清理其它 bean 定义上对已移除 bean 的 {@code dependsOn} 引用
      */
-    static void removeDependsOn(ConfigurableListableBeanFactory beanFactory, String removedBeanName) {
+    public static void removeDependsOn(ConfigurableListableBeanFactory beanFactory, String removedBeanName) {
         for (var beanName : beanFactory.getBeanDefinitionNames()) {
             var definition = beanFactory.getBeanDefinition(beanName);
             var dependsOn = definition.getDependsOn();
@@ -260,7 +268,7 @@ final class AotBeanSupport {
         }
     }
 
-    static boolean hasInjectionAnnotation(AnnotatedElement element) {
+    public static boolean hasInjectionAnnotation(AnnotatedElement element) {
         for (var annotation : element.getAnnotations()) {
             if (INJECTION_ANNOTATIONS.contains(annotation.annotationType().getName())) return true;
         }
@@ -274,7 +282,7 @@ final class AotBeanSupport {
      *
      * @return 是否有注入点引用了该类型
      */
-    static boolean isTypeReferenced(ConfigurableListableBeanFactory beanFactory, String typeName) {
+    public static boolean isTypeReferenced(ConfigurableListableBeanFactory beanFactory, String typeName) {
         for (var beanName : beanFactory.getBeanDefinitionNames()) {
             var definition = beanFactory.getBeanDefinition(beanName);
             var factoryMethod = factoryMethod(beanFactory, beanName);

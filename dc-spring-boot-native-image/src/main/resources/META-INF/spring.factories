@@ -1,2 +1,2 @@
 org.springframework.boot.EnvironmentPostProcessor=\
-io.github.dengchen2020.aot.exclude.AutoConfigurationExcludeEnvironmentPostProcessor
+io.github.dengchen2020.aot.exclude.autoconfiguration.AutoConfigurationExcludeEnvironmentPostProcessor
