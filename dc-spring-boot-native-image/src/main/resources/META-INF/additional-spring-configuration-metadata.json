@@ -37,6 +37,18 @@
       "defaultValue": true
     },
     {
+      "name": "dc.aot.auto-exclude.message",
+      "type": "java.lang.Boolean",
+      "description": "process-aot 阶段飞书/钉钉/微信三个消息客户端均未被注入时是否移除消息自动配置，仅 AOT 处理期生效.",
+      "defaultValue": true
+    },
+    {
+      "name": "dc.aot.auto-exclude.ratelimiter",
+      "type": "java.lang.Boolean",
+      "description": "process-aot 阶段容器中无 @RateLimit 时是否移除生效的限流自动配置，仅 AOT 处理期生效.",
+      "defaultValue": true
+    },
+    {
       "name": "dc.aot.auto-exclude.http-service",
       "type": "java.lang.Boolean",
       "description": "process-aot 阶段容器中无 @HttpExchange 时是否移除 HTTP service 代理注册表，仅 AOT 处理期生效.",

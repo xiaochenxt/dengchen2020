@@ -3,6 +3,3 @@ io.github.dengchen2020.jpa.aot.JpaRuntimeHintsRegistrar
 
 org.springframework.beans.factory.aot.BeanFactoryInitializationAotProcessor=\
 io.github.dengchen2020.jpa.aot.ProjectionAotProcessor
-
-io.github.dengchen2020.aot.exclude.AutoConfigurationExcludeStrategy=\
-io.github.dengchen2020.jpa.aot.DataJpaWebAutoConfigurationExcludeStrategy

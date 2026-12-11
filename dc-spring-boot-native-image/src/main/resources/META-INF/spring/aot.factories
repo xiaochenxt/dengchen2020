@@ -8,6 +8,8 @@ io.github.dengchen2020.aot.aop.filter.ClassFilterAotProcessor,\
 io.github.dengchen2020.aot.exclude.autoconfiguration.AutoConfigurationExcludeAotProcessor,\
 io.github.dengchen2020.aot.exclude.config.Jackson2HttpMessageConvertersExcludeAotProcessor,\
 io.github.dengchen2020.aot.exclude.config.DatabaseInitializationDependencyExcludeAotProcessor,\
+io.github.dengchen2020.aot.exclude.config.RateLimiterAutoConfigurationExcludeAotProcessor,\
+io.github.dengchen2020.aot.exclude.config.UnusedMessageAutoConfigurationExcludeAotProcessor,\
 io.github.dengchen2020.aot.exclude.annotation.HttpServiceRegistryExcludeAotProcessor,\
 io.github.dengchen2020.aot.exclude.annotation.AspectJAdvisorsExcludeAotProcessor,\
 io.github.dengchen2020.aot.exclude.annotation.EventListenerProcessorExcludeAotProcessor
@@ -18,4 +20,7 @@ io.github.dengchen2020.aot.exclude.autoconfiguration.UnconfiguredPropertyAutoCon
 io.github.dengchen2020.aot.exclude.autoconfiguration.UnusedAmqpAutoConfigurationExcludeStrategy,\
 io.github.dengchen2020.aot.exclude.autoconfiguration.UnusedHttpServiceAutoConfigurationExcludeStrategy,\
 io.github.dengchen2020.aot.exclude.autoconfiguration.UnusedLockAutoConfigurationExcludeStrategy,\
-io.github.dengchen2020.aot.exclude.autoconfiguration.UnusedDataRedisReactiveAutoConfigurationExcludeStrategy
+io.github.dengchen2020.aot.exclude.autoconfiguration.UnusedDataRedisReactiveAutoConfigurationExcludeStrategy,\
+io.github.dengchen2020.aot.exclude.autoconfiguration.UnusedWebSocketAutoConfigurationExcludeStrategy,\
+io.github.dengchen2020.aot.exclude.autoconfiguration.UnusedEmailAutoConfigurationExcludeStrategy,\
+io.github.dengchen2020.aot.exclude.autoconfiguration.DataJpaWebAutoConfigurationExcludeStrategy

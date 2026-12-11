@@ -156,6 +156,63 @@ public final class AotBeanSupport {
     }
 
     /**
+     * 扫描容器中所有 bean 定义的注入点，判断是否有引用给定类型。
+     * <p>注入点包括工厂方法参数、构造器参数（仅当实例由 Spring 构造器注入）以及注入注解标注的非静态字段与方法参数。
+     * 只统计「注入」用法，{@code new} 出来的对象与普通方法参数不算；bean 类型无法确定时保守视为有引用。</p>
+     *
+     * @return 是否有注入点引用了给定类型中的任意一个
+     */
+    public static boolean isTypeReferencedInInjectionPoints(ConfigurableListableBeanFactory beanFactory,
+                                                             java.util.Collection<String> typeNames) {
+        for (var beanName : beanFactory.getBeanDefinitionNames()) {
+            var definition = beanFactory.getBeanDefinition(beanName);
+            var factoryMethod = factoryMethod(beanFactory, beanName);
+            if (factoryMethod != null) {
+                for (var parameter : factoryMethod.getGenericParameterTypes()) {
+                    if (referencesAny(parameter, typeNames)) return true;
+                }
+            }
+            Class<?> beanType;
+            try {
+                beanType = beanFactory.getType(beanName);
+            } catch (RuntimeException e) {
+                return true;
+            }
+            if (beanType == null) continue;
+            if (factoryMethod == null && !hasFactoryMethod(definition)) {
+                for (var constructor : beanType.getDeclaredConstructors()) {
+                    for (var parameter : constructor.getGenericParameterTypes()) {
+                        if (referencesAny(parameter, typeNames)) return true;
+                    }
+                }
+            }
+            for (var current = beanType; current != null && current != Object.class; current = current.getSuperclass()) {
+                for (var field : current.getDeclaredFields()) {
+                    if (!Modifier.isStatic(field.getModifiers()) && hasInjectionAnnotation(field)
+                            && referencesAny(field.getGenericType(), typeNames)) {
+                        return true;
+                    }
+                }
+                for (var method : current.getDeclaredMethods()) {
+                    if (Modifier.isStatic(method.getModifiers()) || method.isSynthetic() || method.isBridge()) continue;
+                    if (!hasInjectionAnnotation(method)) continue;
+                    for (var parameter : method.getGenericParameterTypes()) {
+                        if (referencesAny(parameter, typeNames)) return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean referencesAny(Type type, java.util.Collection<String> typeNames) {
+        for (var typeName : typeNames) {
+            if (references(type, typeName, newVisited())) return true;
+        }
+        return false;
+    }
+
+    /**
      * 推导 bean 定义对应的类型。
      * <p>{@code beanFactory.getType(name)} 在 process-aot 阶段对 {@code @Bean} 方法产生的 bean 可能返回
      * {@code java.lang.Class}，因此优先用工厂方法返回类型，其次用 bean 定义的类名。</p>
