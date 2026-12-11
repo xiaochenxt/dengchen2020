@@ -3,6 +3,7 @@ package io.github.dengchen2020.aot.exclude;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
+import org.springframework.beans.factory.FactoryBean;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
@@ -135,6 +136,12 @@ final class AotBeanSupport {
             try {
                 var type = resolveType(beanFactory, beanName);
                 if (type != null) types.add(type);
+                // 工厂方法返回接口时，容器里实际的实现类（可能带业务注解）也要参与扫描
+                var factoryMethod = factoryMethod(beanFactory, beanName);
+                if (factoryMethod != null && factoryMethod.getReturnType().isInterface()) {
+                    var actualType = beanFactory.getType(beanName);
+                    if (actualType != null && !actualType.equals(type)) types.add(actualType);
+                }
             } catch (RuntimeException e) {
                 log.debug("[dc-aot] 无法确定 bean 类型，{}：{}", reason, beanName, e);
                 return null;
@@ -147,6 +154,7 @@ final class AotBeanSupport {
      * 推导 bean 定义对应的类型。
      * <p>{@code beanFactory.getType(name)} 在 process-aot 阶段对 {@code @Bean} 方法产生的 bean 可能返回
      * {@code java.lang.Class}，因此优先用工厂方法返回类型，其次用 bean 定义的类名。</p>
+     * <p>FactoryBean 定义的产品类型才是 bean 的实际类型，工厂类上的注解不属于产品，优先取容器推导的产品类型。</p>
      */
     static @Nullable Class<?> resolveType(ConfigurableListableBeanFactory beanFactory, String beanName) {
         var factoryMethod = factoryMethod(beanFactory, beanName);
@@ -155,7 +163,12 @@ final class AotBeanSupport {
             var className = abstractDefinition.getBeanClassName();
             if (className != null) {
                 try {
-                    return ClassUtils.forName(className, beanFactory.getBeanClassLoader());
+                    var beanClass = ClassUtils.forName(className, beanFactory.getBeanClassLoader());
+                    if (FactoryBean.class.isAssignableFrom(beanClass)) {
+                        var product = beanFactory.getType(beanName);
+                        return product != null ? product : beanClass;
+                    }
+                    return beanClass;
                 } catch (ClassNotFoundException | LinkageError ignored) {
                     // 类不可加载时回退到容器推导
                 }
