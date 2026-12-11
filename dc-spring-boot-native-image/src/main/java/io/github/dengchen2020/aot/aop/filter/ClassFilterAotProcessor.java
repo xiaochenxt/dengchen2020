@@ -82,7 +82,8 @@ class ClassFilterAotProcessor implements BeanFactoryInitializationAotProcessor {
             var advisor = entry.getValue();
             Set<String> names = new LinkedHashSet<>();
             for (var type : known) {
-                if (AopUtils.canApply(advisor, type) || AopUtils.canApply(advisor, type, true)) {
+                // 与 Spring 的 AopUtils.findAdvisorsThatCanApply 保持同语义（hasIntroductions=false）
+                if (AopUtils.canApply(advisor, type)) {
                     names.add(type.getName());
                 }
             }
