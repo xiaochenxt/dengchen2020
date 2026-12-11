@@ -15,7 +15,6 @@ io.github.dengchen2020.aot.exclude.HttpServiceRegistryExcludeAotProcessor,\
 io.github.dengchen2020.aot.exclude.RedisListenerProcessorExcludeAotProcessor,\
 io.github.dengchen2020.aot.exclude.ValidatedProcessorExcludeAotProcessor,\
 io.github.dengchen2020.aot.exclude.AspectJAdvisorsExcludeAotProcessor,\
-io.github.dengchen2020.aot.exclude.PersistenceAnnotationProcessorExcludeAotProcessor,\
 io.github.dengchen2020.aot.exclude.ResilientMethodsExcludeAotProcessor,\
 io.github.dengchen2020.aot.exclude.RateLimiterAutoConfigurationExcludeAotProcessor
 

@@ -41,9 +41,6 @@ import java.util.Set;
 @NullMarked
 final class AotBeanSupport {
 
-    /** 是否允许生成子类替换原基础设施 bean；关闭后只做未被使用时的移除，保留运行期原有扫描。 */
-    static final String SUBCLASS_REWRITE = "dc.aot.auto-exclude.subclass-rewrite";
-
     /** 标识注入点的注解，按类名匹配以避免依赖 jakarta/javax 注解。 */
     private static final Set<String> INJECTION_ANNOTATIONS = Set.of(
             "org.springframework.beans.factory.annotation.Autowired",
