@@ -77,6 +77,36 @@
       "type": "java.lang.Boolean",
       "description": "process-aot 阶段容器中无 @RateLimit 时是否移除生效的限流自动配置，仅 AOT 处理期生效.",
       "defaultValue": true
+    },
+    {
+      "name": "dc.aot.auto-exclude.validated",
+      "type": "java.lang.Boolean",
+      "description": "process-aot 阶段容器中无 @Validated 时是否移除方法校验后处理器，仅 AOT 处理期生效.",
+      "defaultValue": true
+    },
+    {
+      "name": "dc.aot.auto-exclude.aspectj",
+      "type": "java.lang.Boolean",
+      "description": "process-aot 阶段容器中无 @Aspect 时是否跳过自动代理创建器的切面扫描，仅 AOT 处理期生效.",
+      "defaultValue": true
+    },
+    {
+      "name": "dc.aot.auto-exclude.persistence-context",
+      "type": "java.lang.Boolean",
+      "description": "process-aot 阶段容器中无 @PersistenceContext / @PersistenceUnit 时是否移除持久化上下文注入处理器，仅 AOT 处理期生效.",
+      "defaultValue": true
+    },
+    {
+      "name": "dc.aot.auto-exclude.repository-exception-translation",
+      "type": "java.lang.Boolean",
+      "description": "process-aot 阶段容器中无 @Repository 时是否移除持久化异常转换处理器，仅 AOT 处理期生效.",
+      "defaultValue": true
+    },
+    {
+      "name": "dc.aot.auto-exclude.subclass-rewrite",
+      "type": "java.lang.Boolean",
+      "description": "是否允许生成子类替换原注解处理器以实现运行期查表，关闭后保留原有运行期扫描，仅 AOT 处理期生效.",
+      "defaultValue": true
     }
   ]
 }

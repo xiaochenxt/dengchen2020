@@ -28,6 +28,7 @@ public final class RedisConnectionWarmUp implements BeanPostProcessor {
 
     private static void warmUp(RedisConnectionFactory connectionFactory) {
         try (var connection = connectionFactory.getConnection()) {
+            if (log.isDebugEnabled()) log.debug("redis连接开始预热");
             connection.ping();
             if (log.isDebugEnabled()) log.debug("redis连接预热完成");
         } catch (Exception e) {

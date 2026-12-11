@@ -12,6 +12,7 @@ import org.springframework.boot.hibernate.autoconfigure.HibernatePropertiesCusto
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.ImportRuntimeHints;
+import org.springframework.core.NativeDetector;
 import org.springframework.core.env.Environment;
 
 import javax.sql.DataSource;
@@ -29,7 +30,7 @@ public final class JpaAutoConfiguration {
     HibernatePropertiesCustomizer dcHibernatePropertiesCustomizer(Environment environment) {
         return hibernateProperties -> {
             var active = environment.getActiveProfiles();
-            if (active.length != 1 || !"dev".equals(active[0])) { // 如果只启用了一个环境配置并且是开发环境，此时才允许自动建表
+            if (active.length != 1 || !"dev".equals(active[0]) || NativeDetector.inNativeImage()) { // 如果不是native运行且只启用了一个环境配置并且是开发环境，此时才允许自动建表
                 // 禁用自动建表
                 hibernateProperties.remove(AvailableSettings.HBM2DDL_AUTO);
                 // 禁用启动时检查命名查询

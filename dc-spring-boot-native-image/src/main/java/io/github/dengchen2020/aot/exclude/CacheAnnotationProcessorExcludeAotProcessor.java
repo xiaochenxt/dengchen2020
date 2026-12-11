@@ -7,7 +7,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.aot.BeanFactoryInitializationAotContribution;
 import org.springframework.beans.factory.aot.BeanFactoryInitializationAotProcessor;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
-import org.springframework.beans.factory.support.AbstractBeanDefinition;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.cache.config.CacheManagementConfigUtils;
 import org.springframework.core.Ordered;
@@ -80,14 +79,7 @@ final class CacheAnnotationProcessorExcludeAotProcessor implements BeanFactoryIn
      * 配置类自身以及其 {@code @Bean} 方法产生的 bean 定义都归属该配置
      */
     private static boolean belongsToProxyCachingConfiguration(ConfigurableListableBeanFactory beanFactory, String beanName) {
-        var definition = beanFactory.getBeanDefinition(beanName);
-        if (definition instanceof AbstractBeanDefinition abstractDefinition
-                && PROXY_CACHING_CONFIGURATION.equals(abstractDefinition.getBeanClassName())) {
-            return true;
-        }
-        var factoryMethod = AotBeanSupport.factoryMethod(beanFactory, beanName);
-        return factoryMethod != null
-                && PROXY_CACHING_CONFIGURATION.equals(ClassUtils.getUserClass(factoryMethod.getDeclaringClass()).getName());
+        return AotBeanSupport.belongsToConfiguration(beanFactory, beanName, PROXY_CACHING_CONFIGURATION);
     }
 
     private static boolean usesCacheAnnotation(Class<?> type) {
