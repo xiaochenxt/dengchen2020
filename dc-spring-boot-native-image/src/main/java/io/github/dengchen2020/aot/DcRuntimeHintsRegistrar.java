@@ -195,20 +195,34 @@ class DcRuntimeHintsRegistrar implements RuntimeHintsRegistrar {
         if (wrapper != null) return; // 由于mybatis-plus在3.5.17及以上版本已经支持了native-image，所以使用mybatis-plus的不需要再注册了
         var sqlSessionFactory = aotUtils.loadClass("org.apache.ibatis.session.SqlSessionFactory");
         if (sqlSessionFactory == null) return;
-        for (var c : aotUtils.toClassArray("org.apache.ibatis.scripting.defaults.RawLanguageDriver",
-                "org.apache.ibatis.scripting.xmltags.XMLLanguageDriver", "org.apache.ibatis.javassist.util.proxy.RuntimeSupport",
-                "org.apache.ibatis.javassist.util.proxy.ProxyFactory", "org.apache.ibatis.logging.slf4j.Slf4jImpl",
-                "org.apache.ibatis.logging.Log", "org.apache.ibatis.logging.commons.JakartaCommonsLoggingImpl",
-                "org.apache.ibatis.logging.log4j2.Log4j2Impl", "org.apache.ibatis.logging.jdk14.Jdk14LoggingImpl",
-                "org.apache.ibatis.logging.stdout.StdOutImpl", "org.apache.ibatis.logging.nologging.NoLoggingImpl",
-                "org.apache.ibatis.session.SqlSessionFactory", "org.apache.ibatis.cache.impl.PerpetualCache",
-                "org.apache.ibatis.cache.decorators.FifoCache", "org.apache.ibatis.cache.decorators.LruCache",
-                "org.apache.ibatis.cache.decorators.SoftCache", "org.apache.ibatis.cache.decorators.WeakCache",
-                "org.mybatis.spring.SqlSessionFactoryBean", "java.util.ArrayList", "java.util.HashMap", "java.util.TreeSet",
-                "java.util.HashSet")) {
-            aotUtils.runWithIgnoreIllegalArgument(() -> aotUtils.hints().reflection().registerType(c, builder -> builder
-                    .withMembers(MemberCategory.INVOKE_DECLARED_CONSTRUCTORS)));
-        }
+        var hints = aotUtils.hints();
+        hints.reflection().registerTypes(List.of(TypeReference.of("org.apache.ibatis.scripting.defaults.RawLanguageDriver")
+                ,TypeReference.of("org.apache.ibatis.scripting.xmltags.XMLLanguageDriver")),
+                builder -> builder.onReachableType(TypeReference.of("org.apache.ibatis.scripting.LanguageDriverRegistry"))
+                        .withConstructor(Collections.emptyList(), ExecutableMode.INVOKE));
+        hints.reflection().registerTypes(List.of(TypeReference.of("org.apache.ibatis.javassist.util.proxy.RuntimeSupport")
+                        ,TypeReference.of("org.apache.ibatis.javassist.util.proxy.ProxyFactory")),
+                builder -> builder.onReachableType(TypeReference.of("org.apache.ibatis.executor.loader.javassist.JavassistProxyFactory")));
+        // java的项目99%的情况都会有slf4j
+        hints.reflection().registerType(TypeReference.of("org.apache.ibatis.logging.slf4j.Slf4jImpl"),
+                builder -> builder.onReachableType(TypeReference.of("org.apache.ibatis.logging.LogFactory")));
+        hints.reflection().registerType(TypeReference.of("org.apache.ibatis.cache.impl.PerpetualCache"),
+                builder -> builder.onReachableType(TypeReference.of("org.apache.ibatis.mapping.CacheBuilder"))
+                        .withConstructor(Collections.emptyList(), ExecutableMode.INVOKE));
+        hints.reflection().registerTypes(List.of(TypeReference.of("org.apache.ibatis.cache.decorators.FifoCache"),
+                        TypeReference.of("org.apache.ibatis.cache.decorators.LruCache"),
+                        TypeReference.of("org.apache.ibatis.cache.decorators.SoftCache"),
+                        TypeReference.of("org.apache.ibatis.cache.decorators.WeakCache")),
+                builder -> builder.onReachableType(TypeReference.of("org.apache.ibatis.mapping.CacheBuilder"))
+                        .withConstructor(Collections.emptyList(), ExecutableMode.INVOKE)
+                        .withMethod("setSize", List.of(TypeReference.of(Integer.TYPE)), ExecutableMode.INVOKE));
+        hints.reflection().registerTypes(List.of(TypeReference.of("java.util.ArrayList"), TypeReference.of("java.util.HashMap"),
+                        TypeReference.of("java.util.TreeSet"), TypeReference.of("java.util.HashSet")),
+                builder -> builder.onReachableType(TypeReference.of("org.apache.ibatis.reflection.factory.DefaultObjectFactory"))
+                        .withConstructor(Collections.emptyList(), ExecutableMode.INVOKE));
+        hints.reflection().registerType(TypeReference.of("org.mybatis.spring.SqlSessionFactoryBean"),
+                builder -> builder.onReachableType(TypeReference.of("org.mybatis.spring.SqlSessionFactoryBean"))
+                        .withConstructor(Collections.emptyList(), ExecutableMode.INVOKE));
         aotUtils.runWithIgnoreIllegalArgument(() -> {
             try {
                 aotUtils.registerPattern(aotUtils.findResources("org/apache/ibatis/builder/xml",
