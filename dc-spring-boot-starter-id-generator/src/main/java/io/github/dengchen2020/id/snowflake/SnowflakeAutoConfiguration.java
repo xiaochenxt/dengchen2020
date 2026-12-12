@@ -25,7 +25,11 @@ public final class SnowflakeAutoConfiguration {
     @Bean
     static SnowflakeIdGenerator snowflakeIdGenerator(SnowflakeIdGeneratorOptions snowflakeIdGeneratorOptions){
         var idGenerator = new SnowflakeIdGenerator(snowflakeIdGeneratorOptions);
-        IdHelper.setIdGenerator(idGenerator);
+        if (snowflakeIdGeneratorOptions.isEagerInit()) {
+            IdHelper.setIdGenerator(idGenerator);
+        } else {
+            IdHelper.setIdGeneratorSupplier(() -> idGenerator);
+        }
         return idGenerator;
     }
 

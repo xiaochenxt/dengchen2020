@@ -92,7 +92,11 @@ public class SnowflakeSmartLifecycle implements SmartLifecycle {
     @Override
     public void start() {
         running = true;
-        IdHelper.setIdGeneratorSupplier(this::initGenerator);
+        if (options.isEagerInit()) {
+            IdHelper.setIdGenerator(initGenerator());
+        } else {
+            IdHelper.setIdGeneratorSupplier(this::initGenerator);
+        }
     }
 
     /**

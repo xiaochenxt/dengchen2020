@@ -36,6 +36,11 @@ public final class SnowflakeIdGeneratorOptions {
     private Short workerId;
 
     /**
+     * 是否在启动时急切初始化
+     */
+    private boolean eagerInit = false;
+
+    /**
      * 机器码位长
      * 默认值6，取值范围 [1, 15]（要求：序列数位长+机器码位长不超过22）
      */
@@ -89,6 +94,14 @@ public final class SnowflakeIdGeneratorOptions {
         this.workerId = workerId;
     }
 
+    public boolean isEagerInit() {
+        return eagerInit;
+    }
+
+    public void setEagerInit(boolean eagerInit) {
+        this.eagerInit = eagerInit;
+    }
+
     public byte getWorkerIdBitLength() {
         return workerIdBitLength;
     }
@@ -135,6 +148,7 @@ public final class SnowflakeIdGeneratorOptions {
                 "method=" + method +
                 ", baseTime=" + baseTime +
                 ", workerId=" + workerId +
+                ", eagerInit=" + eagerInit +
                 ", workerIdBitLength=" + workerIdBitLength +
                 ", seqBitLength=" + seqBitLength +
                 ", maxSeqNumber=" + maxSeqNumber +
