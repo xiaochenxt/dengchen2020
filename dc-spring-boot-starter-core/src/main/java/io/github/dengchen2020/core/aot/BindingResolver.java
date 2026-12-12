@@ -15,6 +15,7 @@ import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackages;
 import org.springframework.util.ClassUtils;
+import org.springframework.util.MultiValueMap;
 
 import java.io.IOException;
 import java.util.*;
@@ -52,6 +53,8 @@ final class BindingResolver {
             throw unresolved(call, label, "序列化源类型 java.lang.Object 不是具体类型，无法确定实际类型");
         }
         if (JacksonJdkTypes.isBuiltIn(source)) return; // JDK 与树模型由 Jackson 内建处理
+        // MultiValueMap 作为请求体走表单转换器，不经过 Jackson
+        if (MultiValueMap.class.isAssignableFrom(source)) return;
         if (Collection.class.isAssignableFrom(source) || Map.class.isAssignableFrom(source)) {
             log.warn("[{}] {}：序列化源类型 {} 的元素类型已被擦除，未注册元素类型反射提示",
                     label, call.location(), source.getName());

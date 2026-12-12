@@ -7,6 +7,8 @@ import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import tools.jackson.databind.JsonNode;
 
 import java.io.IOException;
@@ -55,6 +57,13 @@ public class RestClientAotTest {
     void literalBodiesAreIgnored() throws Exception {
         var calls = scan(LiteralBodyCalls.class);
         assertEquals(3, calls.size());
+        assertTrue(resolve(calls).isEmpty());
+    }
+
+    @Test
+    void formBodiesAreIgnored() throws Exception {
+        var calls = scan(FormBodyCalls.class);
+        assertEquals(2, calls.size());
         assertTrue(resolve(calls).isEmpty());
     }
 
@@ -186,6 +195,15 @@ public class RestClientAotTest {
                         .retrieve().requiredBody(new ParameterizedTypeReference<List<Target>>() {});
             } catch (Exception _) {
             }
+        }
+    }
+
+    public static class FormBodyCalls {
+        public void call(MultiValueMap<String, Object> form) {
+            var p = new LinkedMultiValueMap<String, Object>();
+            p.add("a", 1);
+            RestClientUtils.post().uri("/x").body(form);
+            RestClientUtils.post().uri("/x").body(p);
         }
     }
 
