@@ -7,13 +7,13 @@ description: 雪花算法ID生成器，支持漂移算法和传统算法，依�
 
 ## 概述
 
-`dc-spring-boot-starter-id-generator` 模块提供高性能的雪花算法 ID 生成器。当项目引入 `spring-boot-starter-data-redis` 时，机器 ID（WorkerId）会在多节点间自动分配和回收。
+`dc-spring-boot-starter-id-generator` 模块提供高性能的雪花算法 ID 生成器。当项目引入 `spring-boot-starter-data-redis` 且未配置 `dc.id.snowflake.worker-id` 时，机器 ID（WorkerId）会在多节点间自动分配和回收，分配推迟到首次生成 ID 时执行，不阻塞启动。
 
 | 特性 | 说明 |
 |------|------|
 | **ID 长度** | 13-16 位之间，默认配置 70 年内不超过 JS 最大值 |
 | **计算方法** | 漂移算法（默认）和传统算法两种 |
-| **机器 ID** | 引入 Redis 后自动分配，无需手动配置 |
+| **机器 ID** | 未配置 `dc.id.snowflake.worker-id` 且引入 Redis 时自动分配，否则使用配置值 |
 | **编码支持** | 支持 Base62/Base36 编码，缩短 ID 字符串长度 |
 
 ## 使用场景
@@ -72,8 +72,12 @@ long orderId = orderIdGen.newLong();
 
 ### WorkerId 自动分配
 
+仅在未配置 `dc.id.snowflake.worker-id` 且引入 `spring-boot-starter-data-redis` 时生效，分配推迟到首次生成 ID 时：
+
 ```
-应用启动 → SnowflakeSmartLifecycle.start()
+应用启动 → SnowflakeSmartLifecycle.start() 仅注册延迟初始化器（不访问 Redis）
+    ↓
+首次调用 IdHelper.nextId() → 分配并创建生成器
     ↓
 执行 Redis Lua 脚本
     ↓ 从指定 WorkerId 开始查找                                     ↓
@@ -82,7 +86,7 @@ long orderId = orderIdGen.newLong();
     设置 WorkerId                                 找到空闲 → 占用          全部已占用 → 抛异常
 ```
 
-应用停止时自动 `SREM` 释放 WorkerId。
+应用停止时若已分配则 `SREM` 释放 WorkerId，未生成过 ID 则不占用也不释放。
 
 ### 时间回拨处理
 
@@ -110,6 +114,6 @@ dc-spring-boot-starter-id-generator/src/main/java/io/github/dengchen2020/id/
 ## 注意事项
 
 1. `baseTime`（基础时间）一旦确定后不能再修改，否则生成的 ID 会重复
-2. 引入 `spring-boot-starter-data-redis` 后自动启用机器 ID 分配，此时手动调用 `IdHelper.setIdGenerator()` 无效
+2. 未配置 `dc.id.snowflake.worker-id` 且引入 `spring-boot-starter-data-redis` 时自动启用机器 ID 分配，分配在首次生成 ID 时执行（不阻塞启动），失败会抛 `IdGeneratorException`；手动调用 `IdHelper.setIdGenerator()` 在首次生成 ID 前调用优先生效，之后调用无效；已配置 `dc.id.snowflake.worker-id` 时不走 Redis 分配，直接使用配置值
 3. `extractTime()` 解析的是 ID 中编码的时间戳，精度为毫秒
 4. `maxSeqNumber` 和 `minSeqNumber` 不宜设置过大，需满足 `seqBitLength` 的位数限制

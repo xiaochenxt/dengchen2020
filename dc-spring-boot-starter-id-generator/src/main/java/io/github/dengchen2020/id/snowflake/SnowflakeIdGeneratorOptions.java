@@ -2,8 +2,6 @@ package io.github.dengchen2020.id.snowflake;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-import java.util.Objects;
-
 /**
  * 雪花算法使用的参数
  *
@@ -11,7 +9,7 @@ import java.util.Objects;
  * @since 2024/7/2
  */
 @ConfigurationProperties(prefix = "dc.id.snowflake")
-public class SnowflakeIdGeneratorOptions {
+public final class SnowflakeIdGeneratorOptions {
 
     public SnowflakeIdGeneratorOptions() {}
 
@@ -35,7 +33,7 @@ public class SnowflakeIdGeneratorOptions {
      * 机器码
      * 必须由外部设定，最大值 2^workerIdBitLength-1
      */
-    private short workerId = 0;
+    private Short workerId;
 
     /**
      * 机器码位长
@@ -83,11 +81,11 @@ public class SnowflakeIdGeneratorOptions {
         this.baseTime = baseTime;
     }
 
-    public short getWorkerId() {
+    public Short getWorkerId() {
         return workerId;
     }
 
-    public void setWorkerId(short workerId) {
+    public void setWorkerId(Short workerId) {
         this.workerId = workerId;
     }
 
@@ -132,17 +130,6 @@ public class SnowflakeIdGeneratorOptions {
     }
 
     @Override
-    public boolean equals(Object o) {
-        if (o == null || getClass() != o.getClass()) return false;
-        SnowflakeIdGeneratorOptions that = (SnowflakeIdGeneratorOptions) o;
-        return method == that.method && baseTime == that.baseTime && workerId == that.workerId && workerIdBitLength == that.workerIdBitLength && seqBitLength == that.seqBitLength && maxSeqNumber == that.maxSeqNumber && minSeqNumber == that.minSeqNumber && topOverCostCount == that.topOverCostCount;
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(method, baseTime, workerId, workerIdBitLength, seqBitLength, maxSeqNumber, minSeqNumber, topOverCostCount);
-    }
-
     public String toString() {
         return "SnowflakeIdGeneratorOptions{" +
                 "method=" + method +

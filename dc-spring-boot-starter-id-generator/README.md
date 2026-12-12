@@ -1,6 +1,6 @@
 ID 生成器，支持雪花算法（Snowflake）多节点自动配置机器 ID，也支持基于 Redis 的递增 ID。
 
-项目中引入 `spring-boot-starter-data-redis` 时会自动启用雪花算法机器 ID 自动配置，不引入则使用手动设置。
+项目中引入 `spring-boot-starter-data-redis` 且未配置 `dc.id.snowflake.worker-id` 时会自动启用雪花算法机器 ID 自动配置（首次生成 ID 时才分配，不阻塞启动），不引入则使用手动设置。
 
 ```xml
 <dependency>
@@ -25,7 +25,7 @@ properties 配置：
 ```properties
 dc.id.snowflake.method=1                     # 雪花计算方法（1-漂移算法|2-传统算法），默认1
 dc.id.snowflake.base-time=1657209600000      # 基础时间（ms），一旦确定不能再修改
-dc.id.snowflake.worker-id=0                  # 机器码，多节点需不同（引入redis后自动分配）
+dc.id.snowflake.worker-id=0                  # 机器码，多节点需不同（未配置时引入redis后自动分配）
 dc.id.snowflake.worker-id-bit-length=6       # 机器码位长，默认6，取值范围[1,15]
 dc.id.snowflake.seq-bit-length=6             # 序列数位长，默认6，取值范围[3,21]
 dc.id.snowflake.max-seq-number=0             # 最大序列数（含），0表示取最大值

@@ -5,6 +5,7 @@ import io.github.dengchen2020.core.utils.Base62Utils;
 import io.github.dengchen2020.id.snowflake.SnowflakeIdGenerator;
 
 import java.time.Instant;
+import java.util.function.Supplier;
 
 /**
  * 全局唯一id生成辅助工具，长度保持在13-16位之间（默认配置70年内不超过js最大值）
@@ -13,15 +14,39 @@ import java.time.Instant;
  */
 public class IdHelper {
 
-    private static SnowflakeIdGenerator idGenInstance = null;
+    private static volatile SnowflakeIdGenerator idGenInstance = null;
+
+    private static Supplier<SnowflakeIdGenerator> idGenSupplier = null;
 
 
     /**
      * 设置参数，程序仅初始化时执行一次
-     * <p>注意：如果项目中引入了spring-boot-starter-data-redis，不需要调用该方法，且该方法调用无效</p>
+     * <p>注意：如果项目中引入了spring-boot-starter-data-redis，不需要调用该方法；在首次生成id前调用优先生效，之后调用无效</p>
      */
     public static void setIdGenerator(SnowflakeIdGenerator generator) {
         if(idGenInstance == null) idGenInstance = generator;
+    }
+
+    /**
+     * 设置延迟初始化器，首次生成id时执行，程序仅初始化时执行一次
+     * <p>用于把依赖外部资源的初始化推迟到首次使用，不阻塞启动</p>
+     */
+    public static void setIdGeneratorSupplier(Supplier<SnowflakeIdGenerator> supplier) {
+        if(idGenInstance == null) idGenSupplier = supplier;
+    }
+
+    private static SnowflakeIdGenerator generator() {
+        var generator = idGenInstance;
+        if (generator == null) {
+            synchronized (IdHelper.class) {
+                generator = idGenInstance;
+                if (generator == null) {
+                    generator = idGenSupplier.get();
+                    idGenInstance = generator;
+                }
+            }
+        }
+        return generator;
     }
 
     /**
@@ -31,7 +56,7 @@ public class IdHelper {
      * @return id
      */
     public static long nextId() {
-        return idGenInstance.newLong();
+        return generator().newLong();
     }
 
     /**
@@ -41,7 +66,7 @@ public class IdHelper {
      * @return Base62编码的id字符串
      */
     public static String nextIdBase36Upper() {
-        return Base36Utils.encodeUpper(idGenInstance.newLong());
+        return Base36Utils.encodeUpper(generator().newLong());
     }
 
     /**
@@ -51,7 +76,7 @@ public class IdHelper {
      * @return Base62编码的id字符串
      */
     public static String nextIdBase36Lower() {
-        return Base36Utils.encodeLower(idGenInstance.newLong());
+        return Base36Utils.encodeLower(generator().newLong());
     }
 
     /**
@@ -61,7 +86,7 @@ public class IdHelper {
      * @return Base62编码的id字符串
      */
     public static String nextIdBase62() {
-        return Base62Utils.encode(idGenInstance.newLong());
+        return Base62Utils.encode(generator().newLong());
     }
 
     /**
@@ -70,7 +95,7 @@ public class IdHelper {
      * @return {@link Instant}
      */
     public static Instant extractTime(long id) {
-        return idGenInstance.extractTime(id);
+        return generator().extractTime(id);
     }
 
     /**
@@ -79,7 +104,7 @@ public class IdHelper {
      * @return id
      */
     public static long newLongFromTimestamp(long timestamp) {
-        return idGenInstance.newLongFromTimestamp(timestamp, (short) 0);
+        return generator().newLongFromTimestamp(timestamp, (short) 0);
     }
 
 }

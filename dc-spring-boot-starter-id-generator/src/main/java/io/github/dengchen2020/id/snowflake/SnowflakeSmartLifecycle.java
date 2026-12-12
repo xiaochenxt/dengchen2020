@@ -27,6 +27,8 @@ public class SnowflakeSmartLifecycle implements SmartLifecycle {
 
     private volatile boolean running = false;
 
+    private volatile boolean assigned = false;
+
     private final StringRedisTemplate stringRedisTemplate;
 
     private final SnowflakeIdGeneratorOptions options;
@@ -72,18 +74,25 @@ public class SnowflakeSmartLifecycle implements SmartLifecycle {
         options.setWorkerId(newWorkerId.shortValue());
     }
 
-    @Override
-    public void start() {
-        running = true;
+    /**
+     * 分配机器id并创建生成器，由首次生成id时触发，避免阻塞启动
+     */
+    private SnowflakeIdGenerator initGenerator() {
         try {
             //智能设置雪花算法机器id
             setWorkerIdFromRedis(options.getWorkerId(), (1 << options.getWorkerIdBitLength()) - 1);
         } catch (Exception e) {
-            running = false;
             throw new IdGeneratorException("雪花算法初始化失败", e);
         }
-        IdHelper.setIdGenerator(new SnowflakeIdGenerator(options));
+        assigned = true;
         if (log.isInfoEnabled()) log.info("雪花算法生成器初始化完成，workerId：{}，配置信息：{}", options.getWorkerId(), options);
+        return new SnowflakeIdGenerator(options);
+    }
+
+    @Override
+    public void start() {
+        running = true;
+        IdHelper.setIdGeneratorSupplier(this::initGenerator);
     }
 
     /**
@@ -92,6 +101,7 @@ public class SnowflakeSmartLifecycle implements SmartLifecycle {
     @Override
     public void stop() {
         running = false;
+        if (!assigned) return;
         stringRedisTemplate.opsForSet().remove(SNOWFLAKE_WORKERID_LIST_KEY, String.valueOf(options.getWorkerId()));
         if (log.isInfoEnabled()) log.info("雪花算法移除workerId：{}", options.getWorkerId());
     }
