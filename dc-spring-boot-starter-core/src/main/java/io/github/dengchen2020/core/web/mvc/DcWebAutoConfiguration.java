@@ -12,10 +12,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.beans.factory.support.BeanDefinitionRegistryPostProcessor;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.boot.autoconfigure.condition.*;
 import org.springframework.boot.autoconfigure.web.WebProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -86,7 +83,7 @@ public final class DcWebAutoConfiguration implements WebMvcConfigurer, Applicati
         this.applicationContext = applicationContext;
     }
 
-    @ConditionalOnProperty(value = "dc.cors.enabled", matchIfMissing = true, havingValue = "true")
+    @ConditionalOnBooleanProperty(value = "dc.cors.enabled", matchIfMissing = true)
     @ConditionalOnMissingBean(value = CorsFilter.class, parameterizedContainer = FilterRegistrationBean.class)
     @Bean
     FilterRegistrationBean<CorsFilter> corsFilterFilterRegistrationBean(DcCorsProperties builder) {
@@ -136,7 +133,7 @@ public final class DcWebAutoConfiguration implements WebMvcConfigurer, Applicati
 
     @EnableConfigurationProperties(DcETagProperties.class)
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
-    @ConditionalOnProperty(value = "dc.etag.enabled", havingValue = "true")
+    @ConditionalOnBooleanProperty(value = "dc.etag.enabled")
     @ConditionalOnMissingBean(value = ShallowEtagHeaderFilter.class, parameterizedContainer = FilterRegistrationBean.class)
     @Configuration(proxyBeanMethods = false)
     static final class EtagAutoConfiguration {
@@ -207,7 +204,7 @@ public final class DcWebAutoConfiguration implements WebMvcConfigurer, Applicati
     /**
      * 大部分场景用不到这个，{@link DispatcherServlet} 已经包含了该过滤器的功能，详见{@link FrameworkServlet#initContextHolders(HttpServletRequest, LocaleContext, RequestAttributes)}和{@link FrameworkServlet#resetContextHolders(HttpServletRequest, LocaleContext, RequestAttributes)}
      */
-    @ConditionalOnProperty(value = "dc.request-context-filter.remove",havingValue = "true", matchIfMissing = true)
+    @ConditionalOnBooleanProperty(value = "dc.request-context-filter.remove", matchIfMissing = true)
     @ConditionalOnBean(RequestContextFilter.class)
     @Configuration(proxyBeanMethods = false)
     static final class DcWebBeanDefinitionRegistryPostProcessor implements BeanDefinitionRegistryPostProcessor {

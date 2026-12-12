@@ -1,6 +1,6 @@
 package io.github.dengchen2020.aot;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.ImportRuntimeHints;
 import org.springframework.context.aot.AbstractAotProcessor;
@@ -12,7 +12,7 @@ import org.springframework.context.aot.AbstractAotProcessor;
  * @author xiaochen
  * @since 2026/12/11
  */
-@ConditionalOnProperty(value = AbstractAotProcessor.AOT_PROCESSING, havingValue = "true")
+@ConditionalOnBooleanProperty(value = AbstractAotProcessor.AOT_PROCESSING)
 @ImportRuntimeHints(DcHintsTrimmer.class)
 @Configuration(proxyBeanMethods = false)
 final class DcHintsTrimmerConfiguration {

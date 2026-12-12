@@ -22,7 +22,7 @@ public final class IpAutoConfiguration {
 
     @ConditionalOnBooleanProperty(name = "dc.ip.use-v2", havingValue = false, matchIfMissing = true)
     @ConditionalOnMissingBean
-    @Bean
+    @Bean(bootstrap = Bean.Bootstrap.BACKGROUND)
     IpXdbServiceImpl ipXdbService(Environment environment) {
         var ipv4Location = environment.getProperty("dc.ip.v4.location","ip.xdb");
         var ipv6Location = environment.getProperty("dc.ip.v6.location","ipv6.xdb");
@@ -32,7 +32,7 @@ public final class IpAutoConfiguration {
 
     @ConditionalOnMissingBean
     @ConditionalOnBooleanProperty(name = "dc.ip.use-v2")
-    @Bean
+    @Bean(bootstrap = Bean.Bootstrap.BACKGROUND)
     IpXdbV2ServiceImpl ipXdbV2Service(Environment environment) throws IOException, InvalidConfigException, XdbException, InterruptedException {
         var ipv4Location = environment.getProperty("dc.ip.v4.location","ip.xdb");
         var ipv6Location = environment.getProperty("dc.ip.v6.location","ipv6.xdb");

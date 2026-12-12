@@ -1,7 +1,7 @@
 package io.github.dengchen2020.core.scheduled;
 
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.task.ThreadPoolTaskSchedulerBuilder;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.SchedulingConfigurer;
@@ -14,7 +14,7 @@ import org.springframework.scheduling.config.ScheduledTaskRegistrar;
  * @author xiaochen
  * @since 2024/5/31
  */
-@ConditionalOnProperty(value = "dc.task.scheduling.optimize", matchIfMissing = true, havingValue = "true")
+@ConditionalOnBooleanProperty(value = "dc.task.scheduling.optimize", matchIfMissing = true)
 @Configuration(proxyBeanMethods = false)
 public final class SchedulingAutoConfiguration implements SchedulingConfigurer {
 

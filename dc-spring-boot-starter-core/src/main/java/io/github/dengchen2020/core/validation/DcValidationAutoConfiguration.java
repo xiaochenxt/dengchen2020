@@ -2,8 +2,8 @@ package io.github.dengchen2020.core.validation;
 
 import org.hibernate.validator.BaseHibernateValidatorConfiguration;
 import org.hibernate.validator.internal.engine.ConfigurationImpl;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.validation.autoconfigure.ValidationConfigurationCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -14,7 +14,7 @@ import org.springframework.context.annotation.Configuration;
  * @since 2025/6/6
  */
 @ConditionalOnClass({ValidationConfigurationCustomizer.class, ConfigurationImpl.class})
-@ConditionalOnProperty(value = "dc.validation.fail-fast", matchIfMissing = true, havingValue = "true")
+@ConditionalOnBooleanProperty(value = "dc.validation.fail-fast", matchIfMissing = true)
 @Configuration(proxyBeanMethods = false)
 public final class DcValidationAutoConfiguration {
 
