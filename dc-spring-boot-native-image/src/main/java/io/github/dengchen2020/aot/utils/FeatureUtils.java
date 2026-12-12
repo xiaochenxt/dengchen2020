@@ -17,16 +17,27 @@ import java.util.Locale;
  */
 public class FeatureUtils extends CollectUtils {
 
-    public static FeatureUtils newInstance(ClassLoader classLoader) {
-        return new FeatureUtils(classLoader);
+    private final Feature.FeatureAccess access;
+
+    public static FeatureUtils newInstance(Feature.FeatureAccess access) {
+        return new FeatureUtils(access);
     }
 
-    public FeatureUtils(ClassLoader classLoader) {
-        super(classLoader);
+    public FeatureUtils(Feature.FeatureAccess access) {
+        super(access.getApplicationClassLoader());
+        this.access = access;
     }
 
     public ClassLoader classLoader() {
         return classLoader;
+    }
+
+    public boolean isPresent(String className) {
+        return access.findClassByName(className) != null;
+    }
+
+    public Class<?> loadClass(String className) {
+        return access.findClassByName(className);
     }
 
     public void registerReflection(Class<?>... classes) {

@@ -87,6 +87,16 @@ final class MyBatisNativeSpringConfiguration {
     static class MyBatisBeanFactoryInitializationAotProcessor
             implements BeanFactoryInitializationAotProcessor, BeanRegistrationExcludeFilter {
 
+        private static final MemberCategory[] MEMBER_CATEGORIES = {
+                MemberCategory.ACCESS_PUBLIC_FIELDS,
+                MemberCategory.ACCESS_DECLARED_FIELDS,
+                MemberCategory.INVOKE_PUBLIC_CONSTRUCTORS,
+                MemberCategory.INVOKE_DECLARED_CONSTRUCTORS,
+                MemberCategory.INVOKE_PUBLIC_METHODS,
+                MemberCategory.INVOKE_DECLARED_METHODS,
+                MemberCategory.UNSAFE_ALLOCATED
+        };
+
         private final Set<Class<?>> excludeClasses = new HashSet<>();
 
         MyBatisBeanFactoryInitializationAotProcessor() {
@@ -163,7 +173,7 @@ final class MyBatisNativeSpringConfiguration {
 
         private void registerReflectionTypeIfNecessary(Class<?> type, RuntimeHints hints) {
             if (!type.isPrimitive() && !type.getName().startsWith("java")) {
-                hints.reflection().registerType(type, MemberCategory.values());
+                hints.reflection().registerType(type, MEMBER_CATEGORIES);
             }
         }
 

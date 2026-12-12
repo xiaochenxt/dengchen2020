@@ -1,6 +1,7 @@
 package io.github.dengchen2020.aot.utils;
 
 import org.springframework.aot.hint.*;
+import org.springframework.util.ClassUtils;
 
 import java.io.Serializable;
 import java.util.Collection;
@@ -185,11 +186,9 @@ public class AotUtils extends CollectUtils {
      */
     public void registerLambda(Class<?>... classes) {
         for (Class<?> c : classes) {
-            for (var declaredMethod : c.getDeclaredMethods()) {
-                if (declaredMethod.getName().contains("$deserializeLambda$")) {
-                    hints.reflection().registerLambda(c, builder -> builder.onReachableType(c));
-                    break;
-                }
+            if (ClassUtils.isLambdaClass(c)) {
+                hints.reflection().registerLambda(c, builder -> builder.onReachableType(c));
+                break;
             }
         }
     }

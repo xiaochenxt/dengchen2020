@@ -25,8 +25,7 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 
-import static io.github.dengchen2020.aot.utils.CollectUtils.EMPTY_CLASS_ARRAY;
-import static io.github.dengchen2020.aot.utils.CollectUtils.debug;
+import static io.github.dengchen2020.aot.utils.CollectUtils.*;
 
 /**
  * 基本注册，解决了一些配置收集困难的场景
@@ -85,7 +84,7 @@ class DcFeature implements Feature {
 
     @Override
     public void beforeAnalysis(BeforeAnalysisAccess access) {
-        FeatureUtils featureUtils = new FeatureUtils(access.getApplicationClassLoader());
+        FeatureUtils featureUtils = new FeatureUtils(access);
         tomcat(featureUtils);
         awt(featureUtils, access);
         lettuce(featureUtils);
@@ -195,12 +194,16 @@ class DcFeature implements Feature {
         access.registerReachabilityHandler(duringAnalysisAccess -> {
             RuntimeSerialization.register(SerializedLambda.class);
             try {
-                Set<Class<?>> classes;
+                Set<Class<?>> classes = null;
                 if (featureUtils.isPresent("org.springframework.boot.SpringApplication")) {
-                    classes = featureUtils.findMainClassesFromNativeImageProperties();
-                } else {
-                    classes = featureUtils.collectClass(featureUtils.findMainPackages());
+                    var mainClasses = featureUtils.findMainClassesFromNativeImageProperties();
+                    if (!mainClasses.isEmpty()) {
+                        var packages = new HashSet<String>();
+                        mainClasses.forEach(c -> packages.add(c.getPackageName()));
+                        classes = featureUtils.collectClass(packages.toArray(EMPTY_STRING_ARRAY));
+                    }
                 }
+                if (classes == null) classes = featureUtils.collectClass(featureUtils.findMainPackages());
                 featureUtils.registerSerializationLambdaCapturingClass(classes.toArray(EMPTY_CLASS_ARRAY));
             } catch (Exception ignored) {}
         }, SerializedLambda.class);
