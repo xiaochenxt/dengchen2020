@@ -1,6 +1,7 @@
 package io.github.dengchen2020.ratelimiter.local;
 
 import io.github.dengchen2020.ratelimiter.properties.RateLimiterProperties;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
@@ -16,6 +17,7 @@ import java.time.Duration;
  * @author xiaochen
  * @since 2024/7/1
  */
+@ConditionalOnBooleanProperty(name = "dc.ratelimiter.enabled")
 @ConditionalOnMissingBean(StringRedisTemplate.class)
 @EnableConfigurationProperties(RateLimiterProperties.class)
 @Configuration(proxyBeanMethods = false)
@@ -29,7 +31,7 @@ public final class LocalRateLimiterAutoConfiguration implements WebMvcConfigurer
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        if (properties.isEnabled()) registry.addInterceptor(new LocalRateLimiterInterceptor(new LocalRateLimiter(Duration.ofSeconds(1)), new LocalRateLimiter(Duration.ofMinutes(1)), properties.getErrorMsg()));
+        registry.addInterceptor(new LocalRateLimiterInterceptor(new LocalRateLimiter(Duration.ofSeconds(1)), new LocalRateLimiter(Duration.ofMinutes(1)), properties.getErrorMsg()));
     }
 
 }
