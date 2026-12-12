@@ -28,14 +28,13 @@ import org.springframework.core.type.AnnotatedTypeMetadata;
 @Configuration(proxyBeanMethods = false)
 public final class StaticServletAutoConfiguration {
 
-    @Bean
+    @Bean(name = StaticResourceServlet.SERVLET_NAME)
     static StaticResourceServlet staticResourceServlet(Environment environment) {
         return new StaticResourceServlet(environment);
     }
 
     /**
      * 仅当 DispatcherServlet 映射到非根路径且未配置上下文路径时，才需要额外的静态资源Servlet
-     * <p>只依赖 Environment，声明为 PARSE_CONFIGURATION 阶段，解析配置类时评估一次即可</p>
      */
     @NullMarked
     static final class OnStaticServletPathCondition extends SpringBootCondition implements ConfigurationCondition {
