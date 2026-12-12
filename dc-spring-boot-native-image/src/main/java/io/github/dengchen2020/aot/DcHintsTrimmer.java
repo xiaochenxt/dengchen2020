@@ -92,8 +92,7 @@ public final class DcHintsTrimmer implements RuntimeHintsRegistrar {
     private static void removeYaml(AotUtils aotUtils){
         try {
             if (aotUtils.findResources("", name -> name.endsWith(".yaml") || name.endsWith(".yml")).isEmpty()) {
-                var removeList = List.of("org.yaml.snakeyaml.Yaml",
-                        "org.springframework.boot.env.YamlPropertySourceLoader");
+                var removeList = List.of("org.yaml.snakeyaml.Yaml");
                 var types = aotUtils.getRawReflectionHints();
                 if (types != null) {
                     removeList.forEach(c -> types.remove(TypeReference.of(c)));

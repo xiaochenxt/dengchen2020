@@ -29,7 +29,7 @@ class DcRuntimeHintsRegistrar implements RuntimeHintsRegistrar {
         springai(aotUtils);
         telegram(aotUtils);
         geom(aotUtils);
-        jackson(aotUtils);
+        //jackson(aotUtils);
         mybatis(aotUtils);
     }
 

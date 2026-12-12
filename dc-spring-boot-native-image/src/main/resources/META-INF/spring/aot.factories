@@ -24,4 +24,5 @@ io.github.dengchen2020.aot.exclude.autoconfiguration.UnusedLockAutoConfiguration
 io.github.dengchen2020.aot.exclude.autoconfiguration.UnusedDataRedisReactiveAutoConfigurationExcludeStrategy,\
 io.github.dengchen2020.aot.exclude.autoconfiguration.UnusedWebSocketAutoConfigurationExcludeStrategy,\
 io.github.dengchen2020.aot.exclude.autoconfiguration.UnusedEmailAutoConfigurationExcludeStrategy,\
-io.github.dengchen2020.aot.exclude.autoconfiguration.DataJpaWebAutoConfigurationExcludeStrategy
+io.github.dengchen2020.aot.exclude.autoconfiguration.DataJpaWebAutoConfigurationExcludeStrategy,\
+io.github.dengchen2020.aot.exclude.autoconfiguration.UnusedRedisRepositoriesAutoConfigurationExcludeStrategy
