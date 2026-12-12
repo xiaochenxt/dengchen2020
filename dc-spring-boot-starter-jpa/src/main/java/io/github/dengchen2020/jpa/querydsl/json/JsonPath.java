@@ -6,7 +6,6 @@ import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.core.types.dsl.Expressions;
 import com.querydsl.core.types.dsl.SimpleExpression;
 import org.jspecify.annotations.NullMarked;
-import org.springframework.util.ConcurrentReferenceHashMap;
 
 /**
  * JsonPath，便于访问Json字段，支持大部分数据库
@@ -16,21 +15,11 @@ import org.springframework.util.ConcurrentReferenceHashMap;
 @NullMarked
 public class JsonPath<T> extends SimpleExpression<T> {
 
-    protected static final ConcurrentReferenceHashMap<Path<?>, JsonPath<?>> cache = new ConcurrentReferenceHashMap<>(64,ConcurrentReferenceHashMap.ReferenceType.WEAK);
-
     protected final Path<T> pathImpl;
 
     public JsonPath(Path<T> pathImpl) {
         super(pathImpl);
         this.pathImpl = pathImpl;
-    }
-
-    public static JsonPath<?> of(Path<?> pathImpl) {
-        var cached = cache.get(pathImpl);
-        if (cached != null) return cached;
-        final var jsonPath = new JsonPath<>(pathImpl);
-        cache.put(pathImpl, jsonPath);
-        return jsonPath;
     }
 
     @Override

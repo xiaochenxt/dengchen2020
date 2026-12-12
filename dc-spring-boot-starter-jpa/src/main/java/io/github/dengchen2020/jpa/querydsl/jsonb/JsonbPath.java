@@ -1,7 +1,5 @@
 package io.github.dengchen2020.jpa.querydsl.jsonb;
 
-import tools.jackson.databind.node.ArrayNode;
-import tools.jackson.databind.node.ObjectNode;
 import com.querydsl.core.types.Path;
 import com.querydsl.core.types.Visitor;
 import com.querydsl.core.types.dsl.BooleanExpression;
@@ -10,7 +8,8 @@ import com.querydsl.core.types.dsl.SimpleExpression;
 import io.github.dengchen2020.core.utils.JsonUtils;
 import io.github.dengchen2020.jpa.querydsl.json.JsonValueTemplate;
 import org.jspecify.annotations.NullMarked;
-import org.springframework.util.ConcurrentReferenceHashMap;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.util.Collection;
 import java.util.Map;
@@ -23,21 +22,11 @@ import java.util.Map;
 @NullMarked
 public class JsonbPath<T> extends SimpleExpression<T> implements JsonbObjectOperation, JsonbArrayOperation {
 
-    protected static final ConcurrentReferenceHashMap<Path<?>, JsonbPath<?>> cache = new ConcurrentReferenceHashMap<>(64,ConcurrentReferenceHashMap.ReferenceType.WEAK);
-
     protected final Path<T> pathImpl;
 
     public JsonbPath(Path<T> pathImpl) {
         super(pathImpl);
         this.pathImpl = pathImpl;
-    }
-
-    public static JsonbPath<?> of(Path<?> pathImpl) {
-        var cached = cache.get(pathImpl);
-        if (cached != null) return cached;
-        final var jsonPath = new JsonbPath<>(pathImpl);
-        cache.put(pathImpl, jsonPath);
-        return jsonPath;
     }
 
     @Override
