@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ConditionContext;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.ConfigurationCondition;
 import org.springframework.core.type.AnnotatedTypeMetadata;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -57,9 +58,14 @@ public final class SnowflakeAutoConfiguration {
      * 未显式配置 dc.id.snowflake.worker-id 时匹配
      */
     @NullMarked
-    static final class OnMissingWorkerIdCondition extends SpringBootCondition {
+    static final class OnMissingWorkerIdCondition extends SpringBootCondition implements ConfigurationCondition {
 
         private static final String WORKER_ID = "dc.id.snowflake.worker-id";
+
+        @Override
+        public ConfigurationPhase getConfigurationPhase() {
+            return ConfigurationPhase.PARSE_CONFIGURATION;
+        }
 
         @Override
         public ConditionOutcome getMatchOutcome(ConditionContext context, AnnotatedTypeMetadata metadata) {
