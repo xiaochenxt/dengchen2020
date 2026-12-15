@@ -1,7 +1,5 @@
 package io.github.dengchen2020.websocket.handler.cluster;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonInclude;
 import org.springframework.web.socket.CloseStatus;
 
 import java.nio.ByteBuffer;
@@ -20,8 +18,6 @@ import java.nio.charset.StandardCharsets;
  * @author xiaochen
  * @since 2023/7/18
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
-@JsonInclude(JsonInclude.Include.NON_NULL)
 record WebSocketSendParam(String[] userId, Long tenantId, byte[] msg, int type, int msgType, Integer closeCode,
                                  String closeReason) {
 

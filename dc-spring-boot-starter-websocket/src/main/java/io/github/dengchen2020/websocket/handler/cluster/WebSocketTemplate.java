@@ -84,7 +84,7 @@ public class WebSocketTemplate implements InitializingBean, BeanFactoryAware {
      */
     private void send(WebSocketSendParam param) {
         try {
-            redisMessagePublisher.publish(topic, param);
+            redisMessagePublisher.publish(topic, WebSocketSendParamSerializer.INSTANCE.serialize(param));
         } catch (Throwable e) {
             handleSendFailure(e);
         }

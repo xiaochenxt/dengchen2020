@@ -1,7 +1,6 @@
 package io.github.dengchen2020.websocket.handler.cluster;
 
 import io.github.dengchen2020.core.redis.RedisMessagePublisher;
-import io.github.dengchen2020.core.utils.JsonHelper;
 import io.github.dengchen2020.websocket.annotation.WebSocketMapping;
 import io.github.dengchen2020.websocket.handler.SingletonDcWebSocketHandler;
 import org.jspecify.annotations.NullMarked;
@@ -11,8 +10,6 @@ import org.springframework.beans.factory.BeanFactoryAware;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.data.redis.listener.ChannelTopic;
 import org.springframework.data.redis.listener.RedisMessageListenerContainer;
-import org.springframework.data.redis.listener.adapter.MessageListenerAdapter;
-import org.springframework.data.redis.serializer.JacksonJsonRedisSerializer;
 import org.springframework.web.socket.CloseStatus;
 
 import java.nio.ByteBuffer;
@@ -40,13 +37,11 @@ public abstract class ClusterDcWebSocketHandler extends SingletonDcWebSocketHand
 
     private WebSocketTemplate webSocketTemplate;
     private RedisMessageListenerContainer redisMessageListenerContainer;
-    private JacksonJsonRedisSerializer<WebSocketSendParam> jacksonJsonRedisSerializer;
 
     @Override
     public void setBeanFactory(BeanFactory beanFactory) throws BeansException {
         setWebSocketTemplate(beanFactory.getBean(RedisMessagePublisher.class));
         setRedisMessageListenerContainer(beanFactory.getBean(RedisMessageListenerContainer.class));
-        setJacksonJsonRedisSerializer(beanFactory.getBean(JsonHelper.class));
     }
 
     protected void setWebSocketTemplate(RedisMessagePublisher redisMessagePublisher) {
@@ -57,17 +52,12 @@ public abstract class ClusterDcWebSocketHandler extends SingletonDcWebSocketHand
         if (this.redisMessageListenerContainer == null) this.redisMessageListenerContainer = redisMessageListenerContainer;
     }
 
-    protected void setJacksonJsonRedisSerializer(JsonHelper jsonHelper) {
-        if (this.jacksonJsonRedisSerializer == null) this.jacksonJsonRedisSerializer = new JacksonJsonRedisSerializer<>(jsonHelper.getNonNullMapper(), WebSocketSendParam.class);
-    }
-
     @Override
     public void afterPropertiesSet() {
         if (redisMessageListenerContainer == null) throw new IllegalStateException("redisMessageListenerContainer is null");
         if (webSocketTemplate == null) throw new IllegalStateException("webSocketHelper is null");
-        if (jacksonJsonRedisSerializer == null) throw new IllegalStateException("jacksonJsonRedisSerializer is null");
-        MessageListenerAdapter messageListenerAdapter = new ClusterWebSocketMsgListener(this);
-        messageListenerAdapter.setSerializer(jacksonJsonRedisSerializer);
+        var messageListenerAdapter = new ClusterWebSocketMsgListener(this);
+        messageListenerAdapter.setSerializer(WebSocketSendParamSerializer.INSTANCE);
         messageListenerAdapter.afterPropertiesSet();
         redisMessageListenerContainer.addMessageListener(messageListenerAdapter, ChannelTopic.of(webSocketTemplate.topic()));
     }
