@@ -10,6 +10,8 @@ import org.springframework.beans.factory.BeanFactoryAware;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
+import org.springframework.context.ApplicationListener;
+import org.springframework.context.event.ContextRefreshedEvent;
 import org.springframework.data.redis.connection.Message;
 import org.springframework.data.redis.connection.MessageListener;
 import org.springframework.data.redis.listener.ChannelTopic;
@@ -25,7 +27,7 @@ import static io.github.dengchen2020.cache.caffeine.CacheSyncParam.TYPE_EVICT;
  * @since 2022/12/15
  */
 @NullMarked
-final class CacheSyncMessageListener implements MessageListener, InitializingBean, BeanFactoryAware {
+final class CacheSyncMessageListener implements MessageListener, InitializingBean, ApplicationListener<ContextRefreshedEvent>, BeanFactoryAware {
 
     private static final Logger log = LoggerFactory.getLogger(CacheSyncMessageListener.class);
 
@@ -47,6 +49,10 @@ final class CacheSyncMessageListener implements MessageListener, InitializingBea
     @Override
     public void afterPropertiesSet() {
         if (redisMessageListenerContainer == null) throw new IllegalStateException("redisMessageListenerContainer is null");
+    }
+
+    @Override
+    public void onApplicationEvent(ContextRefreshedEvent event) {
         Thread.ofVirtual().name("cache-sync-listener").start(() ->
                 redisMessageListenerContainer.addMessageListener(this, new ChannelTopic(CACHE_SYNC)));
     }

@@ -8,6 +8,8 @@ import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.BeanFactoryAware;
 import org.springframework.beans.factory.InitializingBean;
+import org.springframework.context.ApplicationListener;
+import org.springframework.context.event.ContextRefreshedEvent;
 import org.springframework.data.redis.listener.ChannelTopic;
 import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 import org.springframework.web.socket.CloseStatus;
@@ -27,7 +29,7 @@ import java.nio.ByteBuffer;
  * @since 2024/6/26
  */
 @NullMarked
-public abstract class ClusterDcWebSocketHandler extends SingletonDcWebSocketHandler implements InitializingBean, BeanFactoryAware {
+public abstract class ClusterDcWebSocketHandler extends SingletonDcWebSocketHandler implements InitializingBean, ApplicationListener<ContextRefreshedEvent>, BeanFactoryAware {
 
     private final String topic;
 
@@ -56,6 +58,10 @@ public abstract class ClusterDcWebSocketHandler extends SingletonDcWebSocketHand
     public void afterPropertiesSet() {
         if (redisMessageListenerContainer == null) throw new IllegalStateException("redisMessageListenerContainer is null");
         if (webSocketTemplate == null) throw new IllegalStateException("webSocketHelper is null");
+    }
+
+    @Override
+    public void onApplicationEvent(ContextRefreshedEvent event) {
         var messageListener = new ClusterWebSocketMsgListener(this);
         Thread.ofVirtual().name("cluster-websocket-listener").start(() ->
                 redisMessageListenerContainer.addMessageListener(messageListener, ChannelTopic.of(webSocketTemplate.topic())));
