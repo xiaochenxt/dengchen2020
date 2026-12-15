@@ -1,0 +1,64 @@
+{
+  "groups": [],
+  "properties": [
+    {
+      "name": "dc.aot.auto-exclude.enabled",
+      "type": "java.lang.Boolean",
+      "description": "process-aot 阶段是否启用自动配置排除策略，仅 AOT 处理期生效.",
+      "defaultValue": true
+    },
+    {
+      "name": "dc.aot.auto-exclude.keep",
+      "type": "java.util.List<java.lang.String>",
+      "description": "强制保留的自动配置类全限定名，不参与任何策略的判定结果."
+    },
+    {
+      "name": "dc.aot.auto-exclude.jackson2-http-message-converters",
+      "type": "java.lang.Boolean",
+      "description": "process-aot 阶段是否移除 Jackson2 的 HTTP 消息转换器配置，仅 AOT 处理期生效.",
+      "defaultValue": true
+    },
+    {
+      "name": "dc.aot.auto-exclude.sql-init-dependency",
+      "type": "java.lang.Boolean",
+      "description": "process-aot 阶段未配置 spring.sql.init 时是否移除数据库初始化依赖处理器，仅 AOT 处理期生效.",
+      "defaultValue": true
+    },
+    {
+      "name": "dc.aot.auto-exclude.event-listener",
+      "type": "java.lang.Boolean",
+      "description": "process-aot 阶段容器中无 @EventListener 方法时是否移除事件监听注解处理器，仅 AOT 处理期生效.",
+      "defaultValue": true
+    },
+    {
+      "name": "dc.aot.auto-exclude.jsonb",
+      "type": "java.lang.Boolean",
+      "description": "process-aot 阶段没有任何 bean 注入 Jsonb 时是否移除 Jsonb 自动配置，仅 AOT 处理期生效.",
+      "defaultValue": true
+    },
+    {
+      "name": "dc.aot.auto-exclude.message",
+      "type": "java.lang.Boolean",
+      "description": "process-aot 阶段飞书/钉钉/微信三个消息客户端均未被注入时是否移除消息自动配置，仅 AOT 处理期生效.",
+      "defaultValue": true
+    },
+    {
+      "name": "dc.aot.auto-exclude.ratelimiter",
+      "type": "java.lang.Boolean",
+      "description": "process-aot 阶段容器中无 @RateLimit 时是否移除生效的限流自动配置，仅 AOT 处理期生效.",
+      "defaultValue": true
+    },
+    {
+      "name": "dc.aot.auto-exclude.http-service",
+      "type": "java.lang.Boolean",
+      "description": "process-aot 阶段容器中无 @HttpExchange 时是否移除 HTTP service 代理注册表，仅 AOT 处理期生效.",
+      "defaultValue": true
+    },
+    {
+      "name": "dc.aot.auto-exclude.aspectj",
+      "type": "java.lang.Boolean",
+      "description": "process-aot 阶段容器中无 @Aspect 时是否跳过自动代理创建器的切面扫描，仅 AOT 处理期生效.",
+      "defaultValue": true
+    }
+  ]
+}

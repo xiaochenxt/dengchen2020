@@ -1,0 +1,161 @@
+package io.github.dengchen2020.jpa.base;
+
+import com.querydsl.core.QueryModifiers;
+import com.querydsl.core.Tuple;
+import com.querydsl.core.dml.UpdateClause;
+import com.querydsl.core.types.EntityPath;
+import com.querydsl.core.types.Expression;
+import com.querydsl.core.types.OrderSpecifier;
+import com.querydsl.core.types.Predicate;
+import com.querydsl.core.types.dsl.PathBuilder;
+import com.querydsl.jpa.EclipseLinkTemplates;
+import com.querydsl.jpa.HQLTemplates;
+import com.querydsl.jpa.JPQLTemplates;
+import com.querydsl.jpa.impl.JPAQuery;
+import com.querydsl.jpa.impl.JPAQueryFactory;
+import io.github.dengchen2020.core.jdbc.Page;
+import io.github.dengchen2020.core.jdbc.SimplePage;
+import io.github.dengchen2020.jpa.querydsl.DcProjections;
+import jakarta.persistence.EntityManager;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
+import org.springframework.data.jpa.provider.PersistenceProvider;
+import org.springframework.data.jpa.repository.support.JpaEntityInformation;
+import org.springframework.data.querydsl.EntityPathResolver;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.Assert;
+
+import java.util.Collections;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
+
+/**
+ * 使用Querydsl实现
+ *
+ * @author xiaochen
+ * @since 2025/3/28
+ */
+@NullMarked
+public class QuerydslJpaRepositoryExecutor<T> implements QuerydslJpaRepository<T>, QuerydslPagingJpaRepository<T> {
+
+    private final JPAQueryFactory queryFactory;
+
+    private final EntityPath<T> path;
+    private final PathBuilder<T> builder;
+
+    public QuerydslJpaRepositoryExecutor(JpaEntityInformation<T, ?> entityInformation, EntityManager entityManager, EntityPathResolver resolver) {
+        this.path = resolver.createPath(entityInformation.getJavaType());
+        this.builder = new PathBuilder<>(path.getType(), path.getMetadata());
+        var provider = PersistenceProvider.fromEntityManager(entityManager);
+        var templates = switch (provider) {
+            case ECLIPSELINK -> EclipseLinkTemplates.DEFAULT;
+            case HIBERNATE -> HQLTemplates.DEFAULT;
+            default -> JPQLTemplates.DEFAULT;
+        };
+        this.queryFactory = new JPAQueryFactory(templates, entityManager);
+    }
+
+    public JPAQueryFactory queryFactory() {
+        return queryFactory;
+    }
+
+    public PathBuilder<T> builder() {
+        return builder;
+    }
+
+    public EntityPath<T> path() {
+        return path;
+    }
+
+    public JPAQuery<?> query() {
+        return queryFactory.query().from(path);
+    }
+
+    @Override
+    public <R> JPAQuery<R> select(Expression<R> expr) {
+        return queryFactory.select(expr).from(path);
+    }
+
+    @Override
+    public JPAQuery<Tuple> select(Expression<?>... exprs) {
+        return queryFactory.select(exprs).from(path);
+    }
+
+    @Override
+    public <R> JPAQuery<R> selectDistinct(Expression<R> expr) {
+        return queryFactory.selectDistinct(expr).from(path);
+    }
+
+    @Override
+    public JPAQuery<Tuple> selectDistinct(Expression<?>... exprs) {
+        return queryFactory.selectDistinct(exprs).from(path);
+    }
+
+    @Override
+    public JPAQuery<T> selectFrom() {
+        return queryFactory.selectFrom(path);
+    }
+
+    @Override
+    public <R> JPAQuery<R> selectBean(Class<? extends R> type, Expression<?>... exprs) {
+        return select(DcProjections.bean(type, path, exprs));
+    }
+
+    @Override
+    public <R extends Record> JPAQuery<R> selectRecord(Class<? extends R> type, Expression<?>... exprs) {
+        return select(DcProjections.record(type, path, exprs));
+    }
+
+    @Transactional
+    @Override
+    public long update(Predicate where, Consumer<UpdateClause<?>> setters) {
+        Assert.notNull(where, "更新必须有条件");
+        var clause = queryFactory.update(path).where(where);
+        setters.accept(clause);
+        if (clause.isEmpty()) throw new IllegalArgumentException("更新必须要有赋值");
+        return clause.execute();
+    }
+
+    @Transactional
+    @Override
+    public long delete(Predicate where, Predicate... predicates) {
+        Assert.notNull(where, "删除必须有条件");
+        var clause = queryFactory.delete(path).where(where);
+        if (predicates.length > 0) clause.where(predicates);
+        return clause.execute();
+    }
+
+    @Override
+    public <R> SimplePage<R> fetchPage(JPAQuery<R> query, Page page, OrderSpecifier<?>... o){
+        if (page.size() == 0) return new SimplePage<>(!page.isSelectCount() ? 0 : query.fetchCount(), Collections.emptyList());
+        if (o.length > 0) query.orderBy(o);
+        var restrict = new QueryModifiers((long) page.size(), page.offset());
+        if (!page.isSelectCount()) {
+            return new SimplePage<>(null, query.restrict(restrict).fetch());
+        }
+        var result = query.restrict(restrict).fetchResults();
+        return new SimplePage<>(result.getTotal(), result.getResults());
+    }
+
+    @Override
+    public SimplePage<T> findAll(@Nullable Predicate predicate, Page page, OrderSpecifier<?>... o){
+        var query = selectFrom();
+        if (predicate != null) query.where(predicate);
+        return fetchPage(query, page, o);
+    }
+
+    @Override
+    public <R> Stream<R> fetchStream(JPAQuery<R> query,@Nullable Page page, OrderSpecifier<?>... o){
+        if (o.length > 0) query.orderBy(o);
+        if(page != null) query.restrict(new QueryModifiers((long) page.size(), page.offset()));
+        return query.stream();
+    }
+
+    @Override
+    public Stream<T> findStream(@Nullable Predicate predicate,@Nullable Page page, OrderSpecifier<?>... o){
+        var query = selectFrom();
+        if (predicate != null) query.where(predicate);
+        return fetchStream(query, page, o);
+    }
+
+}
