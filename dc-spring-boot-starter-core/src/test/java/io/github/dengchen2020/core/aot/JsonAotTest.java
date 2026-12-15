@@ -153,6 +153,15 @@ public class JsonAotTest {
     }
 
     @Test
+    void branchAssignedReferenceIsInvalidated() throws Exception {
+        // 分支内重新赋值的局部变量在汇合点必须失效，不能把某条路径的类型当成所有路径的结果
+        var calls = scan(BranchAssignedReference.class);
+        assertEquals(1, calls.size());
+        var error = assertThrows(IllegalStateException.class, () -> resolve(calls));
+        assertTrue(error.getMessage().contains("泛型引用无法静态确定"), error.getMessage());
+    }
+
+    @Test
     void skipsWhenJacksonIsAbsent() {
         var loader = new ClassLoader(getClass().getClassLoader()) {
             @Override
@@ -436,6 +445,14 @@ public class JsonAotTest {
     public static class StoredReference {
         public void call() {
             var reference = new TypeReference<List<Target>>() {};
+            JsonUtils.fromJson("{}", reference);
+        }
+    }
+
+    public static class BranchAssignedReference {
+        public void call(boolean flag) {
+            TypeReference<List<Target>> reference = new TypeReference<List<Target>>() {};
+            if (flag) reference = new TypeReference<List<Target>>() {};
             JsonUtils.fromJson("{}", reference);
         }
     }

@@ -142,6 +142,7 @@ public final class BindingCallScanner {
         private final Set<Integer> assigned = new HashSet<>();
         private final List<Runnable> instructions = new ArrayList<>();
         private final Set<Label> branchTargets = new HashSet<>();
+        private final Map<Label, List<Value>> pendingStacks = new HashMap<>();
         private final Set<Label> tryBoundaries = new HashSet<>();
         // 按 JVM 槽位跟踪，long/double 占两个未知槽，DUP 系列按槽位重排。
         private final List<Value> stack = new ArrayList<>();
@@ -211,18 +212,19 @@ public final class BindingCallScanner {
         }
 
         /**
-         * 路径分叉：栈失效，已发生的赋值视为已提交。
+         * 条件跳转：消耗条件值后记录跳转目标的入口栈，fall-through 保留当前栈（三元表达式实参依赖分支前的栈值）；
+         * 已发生的赋值视为已提交。
          */
-        private void branch() {
-            stack.clear();
+        private void conditionalJump(Label label, int conditionSlots) {
+            pop(conditionSlots);
+            pendingStacks.put(label, List.copyOf(stack));
             assigned.clear();
         }
 
         /**
-         * 分支汇合点：清栈，并失效自分叉以来在分支内赋值的局部变量，避免把某条路径的赋值当成所有路径的结果。
+         * 分支汇合后失效分支内赋值的局部变量，避免把某条路径的赋值当成所有路径的结果。
          */
-        private void branchTarget() {
-            stack.clear();
+        private void invalidateAssigned() {
             for (var slot : assigned) locals.put(slot, Value.UNKNOWN);
             assigned.clear();
         }
@@ -235,8 +237,18 @@ public final class BindingCallScanner {
         @Override
         public void visitLabel(Label label) {
             instructions.add(() -> {
-                if (branchTargets.contains(label)) branchTarget();
-                else if (tryBoundaries.contains(label)) stack.clear();
+                var snapshot = pendingStacks.get(label);
+                if (snapshot != null) {
+                    stack.clear();
+                    stack.addAll(snapshot);
+                    invalidateAssigned();
+                } else if (branchTargets.contains(label)) {
+                    // 向后跳转（如循环）的入口栈不可知，按原语义清栈并失效分支内赋值。
+                    stack.clear();
+                    invalidateAssigned();
+                } else if (tryBoundaries.contains(label)) {
+                    stack.clear();
+                }
             });
         }
 
@@ -251,25 +263,44 @@ public final class BindingCallScanner {
         @Override
         public void visitJumpInsn(int opcode, Label label) {
             branchTargets.add(label);
-            if (opcode == Opcodes.GOTO || opcode == Opcodes.JSR) {
-                instructions.add(stack::clear);
-            } else {
-                instructions.add(this::branch);
-            }
+            instructions.add(() -> {
+                if (opcode == Opcodes.GOTO || opcode == Opcodes.JSR) {
+                    pendingStacks.put(label, List.copyOf(stack));
+                    stack.clear();
+                } else {
+                    conditionalJump(label, conditionSlots(opcode));
+                }
+            });
+        }
+
+        private static int conditionSlots(int opcode) {
+            return switch (opcode) {
+                case Opcodes.IF_ICMPEQ, Opcodes.IF_ICMPNE, Opcodes.IF_ICMPLT, Opcodes.IF_ICMPGE, Opcodes.IF_ICMPGT,
+                     Opcodes.IF_ICMPLE, Opcodes.IF_ACMPEQ, Opcodes.IF_ACMPNE -> 2;
+                default -> 1;
+            };
         }
 
         @Override
         public void visitTableSwitchInsn(int min, int max, Label dflt, Label... labels) {
             branchTargets.add(dflt);
             branchTargets.addAll(List.of(labels));
-            instructions.add(this::branch);
+            instructions.add(() -> switchJump(dflt, labels));
         }
 
         @Override
         public void visitLookupSwitchInsn(Label dflt, int[] keys, Label[] labels) {
             branchTargets.add(dflt);
             branchTargets.addAll(List.of(labels));
-            instructions.add(this::branch);
+            instructions.add(() -> switchJump(dflt, labels));
+        }
+
+        private void switchJump(Label dflt, Label... labels) {
+            pop(1);
+            var snapshot = List.copyOf(stack);
+            pendingStacks.put(dflt, snapshot);
+            for (var label : labels) pendingStacks.put(label, snapshot);
+            assigned.clear();
         }
 
         @Override

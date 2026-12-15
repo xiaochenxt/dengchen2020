@@ -31,6 +31,13 @@ public class TokenAuthenticationAotTest {
     }
 
     @Test
+    void ternaryArgumentResolvesAuthenticationTypes() throws Exception {
+        var calls = scan(TernaryCalls.class);
+        assertEquals(1, calls.size());
+        assertEquals(Set.of(UserAuth.class), resolve(calls));
+    }
+
+    @Test
     void interfaceArgumentFailsFast() throws Exception {
         var calls = scan(InterfaceCalls.class);
         assertEquals(1, calls.size());
@@ -90,6 +97,12 @@ public class TokenAuthenticationAotTest {
             simpleTokenService.createToken(new UserAuth());
             simpleTokenService.createToken(new UserAuth(), 60);
             simpleTokenService.refreshAuthentication(new UserAuth());
+        }
+    }
+
+    public static class TernaryCalls {
+        public void call(RedisTokenService redisTokenService, UserAuth auth, boolean flag) {
+            redisTokenService.createToken(auth, flag ? 20 : 5);
         }
     }
 
