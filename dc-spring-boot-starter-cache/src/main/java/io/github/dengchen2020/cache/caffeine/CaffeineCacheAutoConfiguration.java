@@ -53,9 +53,8 @@ public final class CaffeineCacheAutoConfiguration {
         }
 
         @Lazy(false)
-        @ConditionalOnMissingBean
         @Bean
-        static CacheSyncMessageListener cacheSyncMessageListener(CacheManager cacheManager){
+        static CacheSyncMessageListener cacheSyncMessageListener(CacheManager cacheManager) {
             return new CacheSyncMessageListener(cacheManager);
         }
 

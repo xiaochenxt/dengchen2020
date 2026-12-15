@@ -30,7 +30,7 @@ public class CaffeineCacheHelper implements CacheHelper {
      */
     private void sync(CacheSyncParam param) {
         try {
-            redisMessagePublisher.publish(CacheSyncMessageListener.CACHE_SYNC, param);
+            redisMessagePublisher.publish(CacheSyncMessageListener.CACHE_SYNC, CacheSyncParamSerializer.INSTANCE.serialize(param));
         } catch (Throwable e) {
             handleSyncFailure(e);
         }

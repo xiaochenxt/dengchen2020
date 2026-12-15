@@ -56,10 +56,9 @@ public abstract class ClusterDcWebSocketHandler extends SingletonDcWebSocketHand
     public void afterPropertiesSet() {
         if (redisMessageListenerContainer == null) throw new IllegalStateException("redisMessageListenerContainer is null");
         if (webSocketTemplate == null) throw new IllegalStateException("webSocketHelper is null");
-        var messageListenerAdapter = new ClusterWebSocketMsgListener(this);
-        messageListenerAdapter.setSerializer(WebSocketSendParamSerializer.INSTANCE);
-        messageListenerAdapter.afterPropertiesSet();
-        redisMessageListenerContainer.addMessageListener(messageListenerAdapter, ChannelTopic.of(webSocketTemplate.topic()));
+        var messageListener = new ClusterWebSocketMsgListener(this);
+        Thread.ofVirtual().name("cluster-websocket-listener").start(() ->
+                redisMessageListenerContainer.addMessageListener(messageListener, ChannelTopic.of(webSocketTemplate.topic())));
     }
 
     /**

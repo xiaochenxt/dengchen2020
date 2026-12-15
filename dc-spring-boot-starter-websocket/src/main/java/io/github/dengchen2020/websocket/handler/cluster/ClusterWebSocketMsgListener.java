@@ -1,8 +1,11 @@
 package io.github.dengchen2020.websocket.handler.cluster;
 
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.data.redis.listener.adapter.MessageListenerAdapter;
+import org.springframework.data.redis.connection.Message;
+import org.springframework.data.redis.connection.MessageListener;
 import org.springframework.web.socket.CloseStatus;
 
 import java.nio.ByteBuffer;
@@ -15,17 +18,24 @@ import static io.github.dengchen2020.websocket.handler.cluster.WebSocketSendPara
  * @author xiaochen
  * @since 2023/7/18
  */
-public class ClusterWebSocketMsgListener extends MessageListenerAdapter {
+@NullMarked
+final class ClusterWebSocketMsgListener implements MessageListener {
 
     private static final Logger log = LoggerFactory.getLogger(ClusterWebSocketMsgListener.class);
 
     private final ClusterDcWebSocketHandler clusterSpringWebSocketHandler;
 
-    public ClusterWebSocketMsgListener(ClusterDcWebSocketHandler clusterSpringWebSocketHandler) {
+    ClusterWebSocketMsgListener(ClusterDcWebSocketHandler clusterSpringWebSocketHandler) {
         this.clusterSpringWebSocketHandler = clusterSpringWebSocketHandler;
     }
 
-    public void handleMessage(WebSocketSendParam sendParam) {
+    @Override
+    public void onMessage(Message message, byte @Nullable [] pattern) {
+        var sendParam = WebSocketSendParamSerializer.INSTANCE.deserialize(message.getBody());
+        if (sendParam != null) handleMessage(sendParam);
+    }
+
+    void handleMessage(WebSocketSendParam sendParam) {
         switch (sendParam.type()) {
             case TYPE_CLOSE -> {
                 if (sendParam.userId() != null) {

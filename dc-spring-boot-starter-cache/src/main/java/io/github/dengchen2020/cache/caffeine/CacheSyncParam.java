@@ -1,8 +1,5 @@
 package io.github.dengchen2020.cache.caffeine;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonInclude;
-
 /**
  * 缓存同步参数
  *
@@ -12,8 +9,6 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * @author xiaochen
  * @since 2022/12/14
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
-@JsonInclude(JsonInclude.Include.NON_NULL)
 record CacheSyncParam(int type, String[] cacheName, Object key, String _keyType) {
 
     public CacheSyncParam {

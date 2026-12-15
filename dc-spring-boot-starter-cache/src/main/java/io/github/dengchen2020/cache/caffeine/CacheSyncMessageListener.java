@@ -1,10 +1,19 @@
 package io.github.dengchen2020.cache.caffeine;
 
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.BeansException;
+import org.springframework.beans.factory.BeanFactory;
+import org.springframework.beans.factory.BeanFactoryAware;
+import org.springframework.beans.factory.InitializingBean;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
-import org.springframework.data.redis.annotation.RedisListener;
+import org.springframework.data.redis.connection.Message;
+import org.springframework.data.redis.connection.MessageListener;
+import org.springframework.data.redis.listener.ChannelTopic;
+import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 
 import static io.github.dengchen2020.cache.caffeine.CacheSyncParam.TYPE_CLEAR;
 import static io.github.dengchen2020.cache.caffeine.CacheSyncParam.TYPE_EVICT;
@@ -15,7 +24,8 @@ import static io.github.dengchen2020.cache.caffeine.CacheSyncParam.TYPE_EVICT;
  * @author xiaochen
  * @since 2022/12/15
  */
-public class CacheSyncMessageListener {
+@NullMarked
+final class CacheSyncMessageListener implements MessageListener, InitializingBean, BeanFactoryAware {
 
     private static final Logger log = LoggerFactory.getLogger(CacheSyncMessageListener.class);
 
@@ -23,12 +33,31 @@ public class CacheSyncMessageListener {
 
     private final CacheManager cacheManager;
 
-    public CacheSyncMessageListener(CacheManager cacheManager) {
+    CacheSyncMessageListener(CacheManager cacheManager) {
         this.cacheManager = cacheManager;
     }
 
-    @RedisListener(CACHE_SYNC)
-    public void handleMessage(CacheSyncParam cacheSync) {
+    private RedisMessageListenerContainer redisMessageListenerContainer;
+
+    @Override
+    public void setBeanFactory(BeanFactory beanFactory) throws BeansException {
+        redisMessageListenerContainer = beanFactory.getBean(RedisMessageListenerContainer.class);
+    }
+
+    @Override
+    public void afterPropertiesSet() {
+        if (redisMessageListenerContainer == null) throw new IllegalStateException("redisMessageListenerContainer is null");
+        Thread.ofVirtual().name("cache-sync-listener").start(() ->
+                redisMessageListenerContainer.addMessageListener(this, new ChannelTopic(CACHE_SYNC)));
+    }
+
+    @Override
+    public void onMessage(Message message, byte @Nullable [] pattern) {
+        var cacheSync = CacheSyncParamSerializer.INSTANCE.deserialize(message.getBody());
+        if (cacheSync != null) handleMessage(cacheSync);
+    }
+
+    void handleMessage(CacheSyncParam cacheSync) {
         if(cacheSync.cacheName() == null) {
             for (String cacheName : cacheManager.getCacheNames()) {
                 Cache cache = cacheManager.getCache(cacheName);
