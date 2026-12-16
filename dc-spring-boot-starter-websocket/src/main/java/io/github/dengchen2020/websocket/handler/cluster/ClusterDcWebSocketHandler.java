@@ -37,8 +37,8 @@ public abstract class ClusterDcWebSocketHandler extends SingletonDcWebSocketHand
         this.topic = getClass().getAnnotation(WebSocketMapping.class).value();
     }
 
-    private WebSocketTemplate webSocketTemplate;
-    private RedisMessageListenerContainer redisMessageListenerContainer;
+    private @SuppressWarnings("NullAway.Init") WebSocketTemplate webSocketTemplate;
+    private @SuppressWarnings("NullAway.Init") RedisMessageListenerContainer redisMessageListenerContainer;
 
     @Override
     public void setBeanFactory(BeanFactory beanFactory) throws BeansException {

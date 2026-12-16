@@ -39,7 +39,7 @@ final class CacheSyncMessageListener implements MessageListener, InitializingBea
         this.cacheManager = cacheManager;
     }
 
-    private RedisMessageListenerContainer redisMessageListenerContainer;
+    private @SuppressWarnings("NullAway.Init") RedisMessageListenerContainer redisMessageListenerContainer;
 
     @Override
     public void setBeanFactory(BeanFactory beanFactory) throws BeansException {
