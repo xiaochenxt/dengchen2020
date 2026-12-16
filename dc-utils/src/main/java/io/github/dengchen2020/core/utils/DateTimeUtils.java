@@ -6,6 +6,7 @@ import org.jspecify.annotations.Nullable;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
+import java.time.format.ResolverStyle;
 import java.time.format.SignStyle;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
@@ -13,6 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
 import static java.time.format.DateTimeFormatter.ISO_LOCAL_DATE;
+import static java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 import static java.time.format.DateTimeFormatter.ISO_LOCAL_TIME;
 import static java.time.temporal.ChronoField.*;
 
@@ -33,24 +35,50 @@ public abstract class DateTimeUtils {
     /**
      * 解析yyyy-MM-dd HH:mm:ss格式的日期时间字符串
      */
-    private static final DateTimeFormatter DEFAULT_DATE_TIME_FORMATTER = new DateTimeFormatterBuilder()
+    public static final DateTimeFormatter DEFAULT_DATE_TIME_FORMATTER = new DateTimeFormatterBuilder()
             .parseCaseInsensitive()
             .append(ISO_LOCAL_DATE)
             .appendLiteral(' ')
             .append(ISO_LOCAL_TIME)
-            .toFormatter();
-    private static final DateTimeFormatter SLASH_DATE_FORMATTER = new DateTimeFormatterBuilder()
+            .toFormatter()
+            .withResolverStyle(ResolverStyle.STRICT);
+    /**
+     * 解析yyyy/MM/dd格式的日期字符串
+     */
+    public static final DateTimeFormatter SLASH_DATE_FORMATTER = new DateTimeFormatterBuilder()
             .appendValue(YEAR, 4, 10, SignStyle.EXCEEDS_PAD)
             .appendLiteral('/')
             .appendValue(MONTH_OF_YEAR, 2)
             .appendLiteral('/')
             .appendValue(DAY_OF_MONTH, 2)
-            .toFormatter();
+            .toFormatter()
+            .withResolverStyle(ResolverStyle.STRICT);
+    /**
+     * 兼容ISO 8601基础偏移格式（如+0000）的解析器
+     */
+    public static final DateTimeFormatter BASIC_OFFSET_DATE_TIME_FORMATTER = new DateTimeFormatterBuilder()
+            .parseCaseInsensitive()
+            .append(ISO_LOCAL_DATE_TIME)
+            .appendPattern("[XXX][XX][X]")
+            .toFormatter()
+            .withResolverStyle(ResolverStyle.STRICT);
 
+    private static final int MAX_FORMATTER_CACHE_SIZE = 64;
     private static final ConcurrentMap<String, DateTimeFormatter> dateTimeFormatterCache = new ConcurrentHashMap<>();
 
     public static void clearCache() {
         dateTimeFormatterCache.clear();
+    }
+
+    /**
+     * 获取pattern对应的formatter，缓存最多{@link MAX_FORMATTER_CACHE_SIZE}个，
+     * 超出上限后新pattern直接创建不缓存，避免动态pattern导致缓存无限增长
+     */
+    private static DateTimeFormatter formatter(String pattern) {
+        // 缓存已满时映射函数返回null，ConcurrentHashMap不会写入该条目
+        DateTimeFormatter formatter = dateTimeFormatterCache.computeIfAbsent(pattern, p ->
+                dateTimeFormatterCache.size() < MAX_FORMATTER_CACHE_SIZE ? DateTimeFormatter.ofPattern(p) : null);
+        return formatter != null ? formatter : DateTimeFormatter.ofPattern(pattern);
     }
 
     /**
@@ -74,6 +102,15 @@ public abstract class DateTimeUtils {
      */
     public static Date date(ZonedDateTime zonedDateTime) {
         return Date.from(zonedDateTime.toInstant());
+    }
+
+    /**
+     * {@link OffsetDateTime}转换为{@link Date}
+     * @param offsetDateTime {@link OffsetDateTime}
+     * @return {@link Date}
+     */
+    public static Date date(OffsetDateTime offsetDateTime) {
+        return Date.from(offsetDateTime.toInstant());
     }
 
     /**
@@ -105,12 +142,21 @@ public abstract class DateTimeUtils {
     }
 
     /**
-     * {@link Date}转换为{@link LocalDateTime}，使用系统默认时区
+     * {@link ZonedDateTime}转换为{@link LocalDateTime}，使用系统默认时区
      * @param zonedDateTime {@link ZonedDateTime}
      * @return {@link LocalDateTime}
      */
     public static LocalDateTime localDateTime(ZonedDateTime zonedDateTime) {
         return localDateTime(zonedDateTime.toInstant());
+    }
+
+    /**
+     * {@link OffsetDateTime}转换为{@link LocalDateTime}，使用系统默认时区
+     * @param offsetDateTime {@link OffsetDateTime}
+     * @return {@link LocalDateTime}
+     */
+    public static LocalDateTime localDateTime(OffsetDateTime offsetDateTime) {
+        return localDateTime(offsetDateTime.toInstant());
     }
 
     /**
@@ -248,6 +294,17 @@ public abstract class DateTimeUtils {
     /**
      * 时间差，取绝对值
      *
+     * @param offsetDateTime  日期时间1
+     * @param offsetDateTime2 日期时间2
+     * @return long
+     */
+    public static long betweenMills(OffsetDateTime offsetDateTime, OffsetDateTime offsetDateTime2) {
+        return betweenMills(offsetDateTime.toInstant(), offsetDateTime2.toInstant());
+    }
+
+    /**
+     * 时间差，取绝对值
+     *
      * @param instant  日期时间1
      * @param instant2 日期时间2
      * @return long
@@ -286,7 +343,18 @@ public abstract class DateTimeUtils {
      * @return long
      */
     public static long betweenSecond(ZonedDateTime zonedDateTime, ZonedDateTime zonedDateTime2) {
-        return Math.abs(zonedDateTime.toInstant().getEpochSecond() - zonedDateTime2.toInstant().getEpochSecond());
+        return betweenSecond(zonedDateTime.toInstant(), zonedDateTime2.toInstant());
+    }
+
+    /**
+     * 时间差，取绝对值
+     *
+     * @param offsetDateTime  日期时间1
+     * @param offsetDateTime2 日期时间2
+     * @return long
+     */
+    public static long betweenSecond(OffsetDateTime offsetDateTime, OffsetDateTime offsetDateTime2) {
+        return betweenSecond(offsetDateTime.toInstant(), offsetDateTime2.toInstant());
     }
 
     /**
@@ -297,7 +365,7 @@ public abstract class DateTimeUtils {
      * @return long
      */
     public static long betweenSecond(Instant instant, Instant instant2) {
-        return Math.abs(instant.getEpochSecond() - instant2.getEpochSecond());
+        return Math.abs(ChronoUnit.SECONDS.between(instant, instant2));
     }
 
     /**
@@ -319,6 +387,17 @@ public abstract class DateTimeUtils {
      */
     public static boolean isSameDay(ZonedDateTime zonedDateTime1, ZonedDateTime zonedDateTime2, ZoneId zoneId) {
         return zonedDateTime1.withZoneSameInstant(zoneId).toLocalDate().isEqual(zonedDateTime2.withZoneSameInstant(zoneId).toLocalDate());
+    }
+
+    /**
+     * 是否是同一天
+     * @param offsetDateTime1 日期时间1
+     * @param offsetDateTime2 日期时间2
+     * @param zoneId 时区 使用相同的时区才能准确判断是否在同一天
+     * @return true：是同一天，false：不是同一天
+     */
+    public static boolean isSameDay(OffsetDateTime offsetDateTime1, OffsetDateTime offsetDateTime2, ZoneId zoneId) {
+        return offsetDateTime1.atZoneSameInstant(zoneId).toLocalDate().isEqual(offsetDateTime2.atZoneSameInstant(zoneId).toLocalDate());
     }
 
     /**
@@ -362,12 +441,40 @@ public abstract class DateTimeUtils {
     }
 
     /**
+     * 时间戳转{@link OffsetDateTime}，使用系统默认时区
+     * @param timestamp 时间戳
+     * @return {@link OffsetDateTime}
+     */
+    public static OffsetDateTime offsetDateTime(long timestamp) {
+        return Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault()).toOffsetDateTime();
+    }
+
+    /**
+     * 时间戳转{@link OffsetDateTime}
+     * @param timestamp 时间戳
+     * @param zoneId 时区ID
+     * @return {@link OffsetDateTime}
+     */
+    public static OffsetDateTime offsetDateTime(long timestamp, ZoneId zoneId) {
+        return Instant.ofEpochMilli(timestamp).atZone(zoneId).toOffsetDateTime();
+    }
+
+    /**
      * {@link ZonedDateTime}转时间戳
      * @param zonedDateTime {@link ZonedDateTime}
      * @return 时间戳
      */
     public static long timestamp(ZonedDateTime zonedDateTime){
         return zonedDateTime.toInstant().toEpochMilli();
+    }
+
+    /**
+     * {@link OffsetDateTime}转时间戳
+     * @param offsetDateTime {@link OffsetDateTime}
+     * @return 时间戳
+     */
+    public static long timestamp(OffsetDateTime offsetDateTime) {
+        return offsetDateTime.toInstant().toEpochMilli();
     }
 
     /**
@@ -398,7 +505,7 @@ public abstract class DateTimeUtils {
     }
 
     /**
-     * 判断当前时间是否在指定的开始时间和结束时间范围内，支持跨天，结束时间自身不包含在范围内
+     * 判断当前时间是否在指定的开始时间和结束时间范围内，支持跨天，开始时间包含在范围内，结束时间自身不包含在范围内
      * @param startTime 开始时间
      * @param endTime 结束时间
      * @param currentTime 当前时间
@@ -411,10 +518,10 @@ public abstract class DateTimeUtils {
         }
         // 正常时间范围，不跨天
         if (startTime.isBefore(endTime)) {
-            return currentTime.isAfter(startTime) && currentTime.isBefore(endTime);
+            return !currentTime.isBefore(startTime) && currentTime.isBefore(endTime);
         } else {
             // 跨天时间范围
-            return currentTime.isAfter(startTime) || currentTime.isBefore(endTime);
+            return !currentTime.isBefore(startTime) || currentTime.isBefore(endTime);
         }
     }
 
@@ -449,14 +556,14 @@ public abstract class DateTimeUtils {
     }
 
     /**
-     * 格式化{@link LocalDateTime}为指定格式字符串
+     * 格式化{@link LocalDateTime}为默认格式字符串：
+     * <p>yyyy-MM-dd HH:mm:ss</p>
      *
      * @param localDateTime 日期时间
-     * <p>yyyy-MM-dd HH:mm:ss</p>
      * @return {@link String}
      */
     public static String format(LocalDateTime localDateTime) {
-        return dateTimeFormatterCache.computeIfAbsent(DEFAULT_DATETIME_PATTERN, DateTimeFormatter::ofPattern).format(localDateTime);
+        return formatter(DEFAULT_DATETIME_PATTERN).format(localDateTime);
     }
 
     /**
@@ -467,14 +574,13 @@ public abstract class DateTimeUtils {
      * @return {@link String}
      */
     public static String format(LocalDateTime localDateTime, String pattern) {
-        return dateTimeFormatterCache.computeIfAbsent(pattern, DateTimeFormatter::ofPattern).format(localDateTime);
+        return formatter(pattern).format(localDateTime);
     }
 
     /**
-     * 格式化{@link ZonedDateTime}为指定格式字符串
+     * 格式化{@link ZonedDateTime}为ISO偏移日期时间格式字符串，例如：2026-05-15T09:00:00+08:00
      *
      * @param zonedDateTime 日期时间
-     * <p>yyyy-MM-dd HH:mm:ss</p>
      * @return {@link String}
      */
     public static String format(ZonedDateTime zonedDateTime) {
@@ -489,7 +595,28 @@ public abstract class DateTimeUtils {
      * @return {@link String}
      */
     public static String format(ZonedDateTime zonedDateTime, String pattern) {
-        return dateTimeFormatterCache.computeIfAbsent(pattern, DateTimeFormatter::ofPattern).format(zonedDateTime);
+        return formatter(pattern).format(zonedDateTime);
+    }
+
+    /**
+     * 格式化{@link OffsetDateTime}为ISO偏移日期时间格式字符串，例如：2026-05-15T09:00:00+08:00
+     *
+     * @param offsetDateTime 日期时间
+     * @return {@link String}
+     */
+    public static String format(OffsetDateTime offsetDateTime) {
+        return offsetDateTime.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
+    }
+
+    /**
+     * 格式化{@link OffsetDateTime}为指定格式字符串
+     *
+     * @param offsetDateTime 日期时间
+     * @param pattern        日期时间格式字符串
+     * @return {@link String}
+     */
+    public static String format(OffsetDateTime offsetDateTime, String pattern) {
+        return formatter(pattern).format(offsetDateTime);
     }
 
     /**
@@ -500,7 +627,7 @@ public abstract class DateTimeUtils {
      * @return {@link String}
      */
     public static String format(LocalDate localDate, String pattern) {
-        return dateTimeFormatterCache.computeIfAbsent(pattern, DateTimeFormatter::ofPattern).format(localDate);
+        return formatter(pattern).format(localDate);
     }
 
     /**
@@ -511,7 +638,7 @@ public abstract class DateTimeUtils {
      * @return {@link String}
      */
     public static String format(LocalTime localTime, String pattern) {
-        return dateTimeFormatterCache.computeIfAbsent(pattern, DateTimeFormatter::ofPattern).format(localTime);
+        return formatter(pattern).format(localTime);
     }
 
     /**
@@ -549,7 +676,7 @@ public abstract class DateTimeUtils {
             try {
                 return LocalDateTime.parse(dateStr);
             } catch (Exception ex) {
-                throw new IllegalArgumentException(dateStr + "日期转换为LocalDateTime失败");
+                throw new IllegalArgumentException(dateStr + "日期转换为LocalDateTime失败", ex);
             }
         }
     }
@@ -562,7 +689,7 @@ public abstract class DateTimeUtils {
      * @return {@link LocalDateTime}
      */
     public static LocalDateTime parseDateTime(String dateStr, String pattern) {
-        return LocalDateTime.parse(dateStr, dateTimeFormatterCache.computeIfAbsent(pattern, DateTimeFormatter::ofPattern));
+        return LocalDateTime.parse(dateStr, formatter(pattern));
     }
 
     /**
@@ -579,15 +706,55 @@ public abstract class DateTimeUtils {
      * 转换日期时间字符串为日期时间并切换时区
      *
      * @param dateStr 待转换的字符串
+     * @param zoneId  目标时区，为 null 时保留原时区
      * @return {@link ZonedDateTime}
      */
-    public static ZonedDateTime parseZoneDateTime(String dateStr,@Nullable ZoneId zoneId) {
+    public static ZonedDateTime parseZoneDateTime(String dateStr, @Nullable ZoneId zoneId) {
+        ZonedDateTime zonedDateTime;
         try {
-            ZonedDateTime zonedDateTime = ZonedDateTime.parse(dateStr);
-            if (zoneId == null) return zonedDateTime;
-            return zonedDateTime.withZoneSameInstant(zoneId);
-        } catch (Exception ignored) {}
-        throw new IllegalArgumentException(dateStr + "日期转换为ZonedDateTime失败");
+            zonedDateTime = ZonedDateTime.parse(dateStr);
+        } catch (Exception ignored) {
+            try {
+                zonedDateTime = OffsetDateTime.parse(dateStr, BASIC_OFFSET_DATE_TIME_FORMATTER).toZonedDateTime();
+            } catch (Exception e) {
+                throw new IllegalArgumentException(dateStr + "日期转换为ZonedDateTime失败", e);
+            }
+        }
+        return zoneId == null ? zonedDateTime : zonedDateTime.withZoneSameInstant(zoneId);
+    }
+
+    /**
+     * 转换日期时间字符串为日期时间，支持带偏移量的ISO格式，例如：2026-05-15T09:00:00+08:00、
+     * 2026-05-15T09:00:00+0800、2026-05-15T09:00:00Z，也支持带[时区]后缀的格式，例如：2026-05-15T09:00:00+08:00[Asia/Shanghai]
+     *
+     * @param dateStr 待转换的字符串
+     * @return {@link OffsetDateTime}
+     */
+    public static OffsetDateTime parseOffsetDateTime(String dateStr) {
+        try {
+            return OffsetDateTime.parse(dateStr);
+        } catch (Exception ignored) {
+        }
+        try {
+            return OffsetDateTime.parse(dateStr, BASIC_OFFSET_DATE_TIME_FORMATTER);
+        } catch (Exception ignored) {
+        }
+        try {
+            return ZonedDateTime.parse(dateStr).toOffsetDateTime();
+        } catch (Exception e) {
+            throw new IllegalArgumentException(dateStr + "日期转换为OffsetDateTime失败", e);
+        }
+    }
+
+    /**
+     * 转换日期时间字符串为日期时间
+     *
+     * @param dateStr 待转换的字符串
+     * @param pattern 格式
+     * @return {@link OffsetDateTime}
+     */
+    public static OffsetDateTime parseOffsetDateTime(String dateStr, String pattern) {
+        return OffsetDateTime.parse(dateStr, formatter(pattern));
     }
 
     /**
@@ -603,7 +770,7 @@ public abstract class DateTimeUtils {
             try {
                 return LocalDate.parse(dateStr, SLASH_DATE_FORMATTER);
             } catch (Exception e) {
-                throw new IllegalArgumentException(dateStr + "日期转换为LocalDate失败");
+                throw new IllegalArgumentException(dateStr + "日期转换为LocalDate失败", e);
             }
         }
     }
@@ -616,7 +783,7 @@ public abstract class DateTimeUtils {
      * @return {@link LocalDate}
      */
     public static LocalDate parseDate(String dateStr, String pattern) {
-        return LocalDate.parse(dateStr, dateTimeFormatterCache.computeIfAbsent(pattern, DateTimeFormatter::ofPattern));
+        return LocalDate.parse(dateStr, formatter(pattern));
     }
 
     /**
@@ -627,7 +794,7 @@ public abstract class DateTimeUtils {
      * @return {@link LocalTime}
      */
     public static LocalTime parseTime(String dateStr, String pattern) {
-        return LocalTime.parse(dateStr, dateTimeFormatterCache.computeIfAbsent(pattern, DateTimeFormatter::ofPattern));
+        return LocalTime.parse(dateStr, formatter(pattern));
     }
 
 }
