@@ -52,7 +52,6 @@
     <maven.compiler.target>${java.version}</maven.compiler.target>
     <dc.version>26.1219.41</dc.version>
     <redisson.version>4.8.0</redisson.version>
-    <mapstruct.version>1.6.3</mapstruct.version>
     <zxing.version>3.5.4</zxing.version>
     <openfeign.querydsl.version>7.7</openfeign.querydsl.version>
     <libphonenumber.version>9.0.45</libphonenumber.version>
@@ -163,16 +162,6 @@
         <groupId>org.mybatis.spring.boot</groupId>
         <artifactId>mybatis-spring-boot-starter</artifactId>
         <version>${mybatis.springboot.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.mapstruct</groupId>
-        <artifactId>mapstruct</artifactId>
-        <version>${mapstruct.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>org.mapstruct</groupId>
-        <artifactId>mapstruct-processor</artifactId>
-        <version>${mapstruct.version}</version>
       </dependency>
       <dependency>
         <groupId>io.github.openfeign.querydsl</groupId>
