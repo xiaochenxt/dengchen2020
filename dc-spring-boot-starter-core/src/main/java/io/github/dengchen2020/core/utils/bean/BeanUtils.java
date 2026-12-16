@@ -45,7 +45,8 @@ public final class BeanUtils {
     }
 
     /**
-     * 复制兼容的同名属性，源值为 null 时保留目标原值；目标不能是 Record。
+     * 复制兼容的同名属性（可赋值类型、基本类型与对应包装类互转、基本类型与包装类同 String 互转，
+     * String 转数字/布尔/字符按 JDK 解析规则，格式非法时运行期抛异常），源值为 null 时保留目标原值；目标不能是 Record。
      * @param source 源对象，使用实际类型接收，推荐 {@code var source = new Source();}
      * @param target 目标对象，使用实际类型接收；两个 Supplier 的静态返回类型均须与实际类型一致
      */
@@ -77,7 +78,8 @@ public final class BeanUtils {
     }
 
     /**
-     * 新建 Record，缺失、不兼容、null 组件使用零值；类型兼容包括对应的装拆箱，不含数字拓宽。
+     * 新建 Record，缺失、不兼容、null 组件使用零值；类型兼容包括对应的装拆箱及基本类型与包装类同 String 互转
+     * （String 转数字/布尔/字符按 JDK 解析规则，格式非法时运行期抛异常），不含数字拓宽。
      * @param source 源对象，使用实际类型接收，Supplier 的静态返回类型须与实际类型一致；推荐 {@code var source = new Source();}
      * @param targetClass 目标 Record 的类字面量
      */

@@ -116,10 +116,21 @@ record BeanOperationDescriptor(Kind kind, Class<?> source, Class<?> target, List
         if (getter == null) return null;
         Class<?> source = getter.getReturnType();
         if (!target.isAssignableFrom(source) && !(source.isPrimitive() && ClassUtils.resolvePrimitiveIfNecessary(source) == target)
-                && !(target.isPrimitive() && ClassUtils.resolvePrimitiveIfNecessary(target) == source)) return null;
+                && !(target.isPrimitive() && ClassUtils.resolvePrimitiveIfNecessary(target) == source)
+                && !isTextConvertible(source, target)) return null;
         checkMethod(getter, packageName);
         checkSignatureType(source, packageName);
         return getter;
+    }
+
+    /** 基本类型及其包装类与 String 互转。 */
+    private static boolean isTextConvertible(Class<?> source, Class<?> target) {
+        return (target == String.class && isPrimitiveOrWrapper(source))
+                || (source == String.class && isPrimitiveOrWrapper(target));
+    }
+
+    private static boolean isPrimitiveOrWrapper(Class<?> type) {
+        return type != void.class && type != Void.class && (type.isPrimitive() || ClassUtils.isPrimitiveWrapper(type));
     }
 
     private static void checkMethod(Method method, String packageName) {

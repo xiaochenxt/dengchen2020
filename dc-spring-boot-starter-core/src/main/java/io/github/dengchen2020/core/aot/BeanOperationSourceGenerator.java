@@ -53,17 +53,45 @@ final class BeanOperationSourceGenerator {
         if (descriptor.kind() == Kind.COPY) {
             code.append("        var t = (").append(descriptor.target().getCanonicalName()).append(") target;\n");
         }
-        code.append("        try {\n");
+        var body = new StringBuilder();
         switch (descriptor.kind()) {
-            case COPY -> copyBody(code, descriptor);
-            case RECORD -> recordBody(code, descriptor);
-            case NULL_PROPERTIES -> nullBody(code, descriptor);
+            case COPY -> copyBody(body, descriptor);
+            case RECORD -> recordBody(body, descriptor);
+            case NULL_PROPERTIES -> nullBody(body, descriptor);
         }
-        return code.append("        } catch (RuntimeException | Error e) {\n")
-                .append("            throw e;\n")
-                .append("        } catch (Throwable e) {\n")
-                .append("            throw new IllegalStateException(\"Bean 属性操作失败\", e);\n")
-                .append("        }\n    }\n}\n").toString();
+        if (declaresCheckedException(descriptor)) {
+            code.append("        try {\n").append(body)
+                    .append("        } catch (RuntimeException | Error e) {\n")
+                    .append("            throw e;\n")
+                    .append("        } catch (Throwable e) {\n")
+                    .append("            throw new IllegalStateException(\"Bean 属性操作失败\", e);\n")
+                    .append("        }\n");
+        } else {
+            // stripIndent 会把末尾换行后的空行计入最小缩进（为 0），需先去尾换行才能按 body 的公共缩进裁剪
+            var text = body.toString();
+            if (text.endsWith("\n")) text = text.substring(0, text.length() - 1);
+            text.stripIndent().lines()
+                    .forEach(line -> code.append(line.isEmpty() ? "" : "        " + line).append('\n'));
+        }
+        return code.append("    }\n}\n").toString();
+    }
+
+    /**
+     * 仅当属性访问方法声明受检异常时才需要 try/catch 包装（Record 规范构造器不允许声明 throws，无需检查）。
+     */
+    private static boolean declaresCheckedException(BeanOperationDescriptor descriptor) {
+        for (var property : descriptor.properties()) {
+            if (property.getter() != null && hasCheckedException(property.getter().getExceptionTypes())) return true;
+            if (property.setter() != null && hasCheckedException(property.setter().getExceptionTypes())) return true;
+        }
+        return false;
+    }
+
+    private static boolean hasCheckedException(Class<?>[] exceptions) {
+        for (var exception : exceptions) {
+            if (!RuntimeException.class.isAssignableFrom(exception) && !Error.class.isAssignableFrom(exception)) return true;
+        }
+        return false;
     }
 
     private static void copyBody(StringBuilder code, BeanOperationDescriptor descriptor) {
@@ -131,10 +159,42 @@ final class BeanOperationSourceGenerator {
     }
 
     private static String cast(Class<?> type, java.lang.reflect.Type sourceType, String variable) {
-        // 同类型直接传值；不同类型及泛型仍保留原有的重载选择与擦除转换。
+        // 同类型直接传值；基本类型/包装类与 String 互转；其余保留原有的重载选择与擦除转换。
         if (type == sourceType) return variable;
+        if (type == String.class && sourceType instanceof Class<?> source && isPrimitiveOrWrapper(source)) {
+            if (source.isPrimitive()) {
+                // 与 JVM 兜底字节码一致：基本类型直接调用对应包装类的 toString(基本类型)，不装箱、不拓宽
+                return ClassUtils.resolvePrimitiveIfNecessary(source).getSimpleName() + ".toString(" + variable + ")";
+            }
+            return "String.valueOf(" + variable + ")";
+        }
+        if (sourceType == String.class && isPrimitiveOrWrapper(type)) {
+            return parseText(type, variable);
+        }
         if (type.isPrimitive()) return "(" + ClassUtils.resolvePrimitiveIfNecessary(type).getCanonicalName() + ") " + variable;
         return "(" + type.getCanonicalName() + ") " + variable;
+    }
+
+    private static boolean isPrimitiveOrWrapper(Class<?> type) {
+        return type != void.class && type != Void.class && (type.isPrimitive() || ClassUtils.isPrimitiveWrapper(type));
+    }
+
+    /**
+     * String 转基本类型/包装类：显式解析方法保证生成代码可编译；格式非法时运行期直接抛出（不生成非法强转）。
+     */
+    private static String parseText(Class<?> type, String variable) {
+        if (type == char.class || type == Character.class) return variable + ".charAt(0)";
+        var parse = switch (type.getName()) {
+            case "boolean", "java.lang.Boolean" -> "Boolean.parseBoolean";
+            case "byte", "java.lang.Byte" -> "Byte.parseByte";
+            case "short", "java.lang.Short" -> "Short.parseShort";
+            case "int", "java.lang.Integer" -> "Integer.parseInt";
+            case "long", "java.lang.Long" -> "Long.parseLong";
+            case "float", "java.lang.Float" -> "Float.parseFloat";
+            case "double", "java.lang.Double" -> "Double.parseDouble";
+            default -> throw new IllegalArgumentException("不支持 String 转换到基本类型/包装类：" + type.getName());
+        };
+        return parse + "(" + variable + ")";
     }
 
     private static String defaultValue(Class<?> type) {

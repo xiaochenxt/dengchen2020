@@ -56,6 +56,9 @@ public abstract class RecordCopier<T> {
 
     public static class Generator extends AbstractClassGenerator {
         private static final Source SOURCE = new Source(RecordCopier.class.getName());
+        private static final Set<Class<?>> PRIMITIVE_WRAPPERS = Set.of(
+                Boolean.class, Byte.class, Short.class, Character.class,
+                Integer.class, Long.class, Float.class, Double.class);
         private Class source;
         private Class target;
         private boolean useConverter;
@@ -220,6 +223,13 @@ public abstract class RecordCopier<T> {
                             e.load_local(sourceLocal);
                             e.invoke_virtual(sourceType, readSignatures[i]);
                             e.store_local(argLocals[i]);
+                        } else if (pd.getPropertyType().isPrimitive() && componentType == String.class) {
+                            // 基本类型 → String：直接调用包装类 toString(基本类型)，不装箱也不判空
+                            e.load_local(sourceLocal);
+                            e.invoke_virtual(sourceType, readSignatures[i]);
+                            e.invoke_static(Type.getType(getWrapperType(pd.getPropertyType())), new Signature("toString",
+                                    Type.getType(String.class), new Type[]{readSignatures[i].getReturnType()}), false);
+                            e.store_local(argLocals[i]);
                         } else {
                             var skipStore = e.make_label();
                             var tmpVal = e.make_local(Constants.TYPE_OBJECT);
@@ -230,7 +240,14 @@ public abstract class RecordCopier<T> {
                             e.load_local(tmpVal);
                             e.ifnull(skipStore);
                             e.load_local(tmpVal);
-                            if (isPrimitive[i]) e.unbox_or_zero(asmType);
+                            if (isTextConvertible(pd.getPropertyType(), componentType)) {
+                                if (pd.getPropertyType() == String.class) {
+                                    parseText(e, componentType, asmType);
+                                } else {
+                                    e.invoke_static(Type.getType(String.class), new Signature("valueOf",
+                                            Type.getType(String.class), new Type[]{Constants.TYPE_OBJECT}), false);
+                                }
+                            } else if (isPrimitive[i]) e.unbox_or_zero(asmType);
                             e.store_local(argLocals[i]);
                             e.mark(skipStore);
                         }
@@ -255,7 +272,61 @@ public abstract class RecordCopier<T> {
             Class getterType = getter.getPropertyType();
             Class componentType = component.getType();
             if (componentType.isAssignableFrom(getterType)) return true;
-            return isPrimitiveWrapperPair(getterType, componentType);
+            if (isPrimitiveWrapperPair(getterType, componentType)) return true;
+            return isTextConvertible(getterType, componentType);
+        }
+
+        private static boolean isTextConvertible(Class getterType, Class componentType) {
+            if (componentType == String.class) {
+                return getterType != void.class && (getterType.isPrimitive() || PRIMITIVE_WRAPPERS.contains(getterType));
+            }
+            if (getterType == String.class) {
+                return componentType != void.class && (componentType.isPrimitive() || PRIMITIVE_WRAPPERS.contains(componentType));
+            }
+            return false;
+        }
+
+        /** 栈顶为 Object 类型的源 String，解析为目标基本类型/包装类；格式非法时运行期直接抛出。 */
+        private static void parseText(CodeEmitter e, Class componentType, Type asmType) {
+            e.checkcast(Type.getType(String.class));
+            if (componentType == char.class || componentType == Character.class) {
+                e.push(0);
+                e.invoke_virtual(Type.getType(String.class), new Signature("charAt", Type.CHAR_TYPE, new Type[]{Type.INT_TYPE}));
+                if (componentType == Character.class) e.box(Type.CHAR_TYPE);
+                return;
+            }
+            var primitive = componentType.isPrimitive() ? componentType : primitiveOf(componentType);
+            var wrapperType = Type.getType(getWrapperType(primitive));
+            if (componentType.isPrimitive()) {
+                // 原始类型组件用 parseXxx(String) 直接得原始值，避免 valueOf 装箱再拆箱
+                e.invoke_static(wrapperType, new Signature(parseMethodName(primitive), asmType,
+                        new Type[]{Type.getType(String.class)}), false);
+            } else {
+                e.invoke_static(wrapperType, new Signature("valueOf", wrapperType, new Type[]{Type.getType(String.class)}), false);
+            }
+        }
+
+        private static String parseMethodName(Class primitive) {
+            if (primitive == boolean.class) return "parseBoolean";
+            if (primitive == byte.class) return "parseByte";
+            if (primitive == short.class) return "parseShort";
+            if (primitive == int.class) return "parseInt";
+            if (primitive == long.class) return "parseLong";
+            if (primitive == float.class) return "parseFloat";
+            if (primitive == double.class) return "parseDouble";
+            throw new IllegalArgumentException("Not a parsable primitive type: " + primitive);
+        }
+
+        private static Class primitiveOf(Class wrapperType) {
+            if (wrapperType == Integer.class) return int.class;
+            if (wrapperType == Long.class) return long.class;
+            if (wrapperType == Double.class) return double.class;
+            if (wrapperType == Float.class) return float.class;
+            if (wrapperType == Boolean.class) return boolean.class;
+            if (wrapperType == Byte.class) return byte.class;
+            if (wrapperType == Short.class) return short.class;
+            if (wrapperType == Character.class) return char.class;
+            throw new IllegalArgumentException("Not a primitive wrapper type: " + wrapperType);
         }
 
         private static boolean isPrimitiveWrapperPair(Class getterType, Class componentType) {

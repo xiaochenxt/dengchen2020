@@ -167,6 +167,304 @@ public class BeanUtilsAotTest {
     }
 
     @Test
+    void textConversionsCompileAndRun() throws Exception {
+        var descriptor = BeanOperationDescriptor.create(Kind.COPY, TextSource.class, TextTarget.class);
+        var code = BeanOperationSourceGenerator.source(descriptor, BeanOperationSourceGenerator.className(descriptor));
+        assertTrue(code.contains("Integer.toString(v"), code);
+        assertTrue(code.contains("Character.toString(v"), code);
+        assertTrue(code.contains("String.valueOf(v"), code);
+
+        var target = new TextTarget();
+        operation(Kind.COPY, TextSource.class, TextTarget.class).apply(new TextSource(), target, Set.of());
+        assertEquals("42", target.getCount());
+        assertEquals("7", target.getBig());
+        assertEquals("true", target.getActive());
+        assertEquals("中", target.getLetter());
+        assertEquals("5", target.getNum());
+        assertEquals("123456789", target.getPrice());
+        assertEquals("文本", target.getText());
+
+        var nullTarget = new TextTarget();
+        operation(Kind.COPY, NullNumberSource.class, TextTarget.class).apply(new NullNumberSource(), nullTarget, Set.of());
+        assertEquals("保留", nullTarget.getNum());
+        assertEquals("原价", nullTarget.getPrice());
+        assertEquals("值", nullTarget.getText());
+
+        assertEquals(new TextResult("42", "7", "true", "中", "5", "123456789", "文本"),
+                operation(Kind.RECORD, TextSource.class, TextResult.class).apply(new TextSource(), null, Set.of()));
+        assertEquals(new TextResult(null, null, null, null, null, null, "值"),
+                operation(Kind.RECORD, NullNumberSource.class, TextResult.class)
+                        .apply(new NullNumberSource(), null, Set.of()));
+
+        // 反向 String 按对应 parse 方法解析为基本类型/包装类；格式非法时运行期抛出原始异常。
+        var backDescriptor = BeanOperationDescriptor.create(Kind.COPY, TextBackSource.class, TextBackTarget.class);
+        var backCode = BeanOperationSourceGenerator.source(backDescriptor, BeanOperationSourceGenerator.className(backDescriptor));
+        assertTrue(backCode.contains("Integer.parseInt(v"), backCode);
+        assertTrue(backCode.contains(".charAt(0)"), backCode);
+        var backTarget = new TextBackTarget();
+        operation(Kind.COPY, TextBackSource.class, TextBackTarget.class).apply(new TextBackSource(), backTarget, Set.of());
+        assertEquals(42, backTarget.getCount());
+        assertEquals(5, backTarget.getNum());
+        assertEquals(7L, backTarget.getPrice());
+        assertTrue(backTarget.isActive());
+        assertEquals('中', backTarget.getLetter());
+        assertEquals(1.5, backTarget.getRatio());
+        assertEquals(new TextBackResult(42, 5, 7L, true, '中', 1.5),
+                operation(Kind.RECORD, TextBackSource.class, TextBackResult.class)
+                        .apply(new TextBackSource(), null, Set.of()));
+
+        var badCopy = operation(Kind.COPY, BadTextSource.class, TextBackTarget.class);
+        assertThrows(NumberFormatException.class, () -> badCopy.apply(new BadTextSource(), new TextBackTarget(), Set.of()));
+        var badRecord = operation(Kind.RECORD, BadTextSource.class, TextBackResult.class);
+        assertThrows(NumberFormatException.class, () -> badRecord.apply(new BadTextSource(), null, Set.of()));
+    }
+
+    @Test
+    void fullTextConversionMatrixCompilesAndRuns() throws Exception {
+        var prim = new PrimitiveSource(true, (byte) 7, (short) 9, '中', 42, 123456789123456789L, 1.5F, 3.25D);
+        var primText = new AllTextRecord("true", "7", "9", "中", "42", "123456789123456789", "1.5", "3.25");
+        assertEquals(primText, operation(Kind.RECORD, PrimitiveSource.class, AllTextRecord.class).apply(prim, null, Set.of()));
+        var primCopy = new AllTextTarget();
+        operation(Kind.COPY, PrimitiveSource.class, AllTextTarget.class).apply(prim, primCopy, Set.of());
+        assertEquals("true", primCopy.getBool());
+        assertEquals("7", primCopy.getTiny());
+        assertEquals("9", primCopy.getSmall());
+        assertEquals("中", primCopy.getLetter());
+        assertEquals("42", primCopy.getCount());
+        assertEquals("123456789123456789", primCopy.getBig());
+        assertEquals("1.5", primCopy.getReal());
+        assertEquals("3.25", primCopy.getPrecise());
+
+        var boxed = new Boxed(true, (byte) 7, (short) 9, '中', 42, 123456789123456789L, 1.5F, 3.25D);
+        assertEquals(primText, operation(Kind.RECORD, Boxed.class, AllTextRecord.class).apply(boxed, null, Set.of()));
+        var boxedCopy = new AllTextTarget();
+        operation(Kind.COPY, Boxed.class, AllTextTarget.class).apply(boxed, boxedCopy, Set.of());
+        assertEquals("true", boxedCopy.getBool());
+        assertEquals("7", boxedCopy.getTiny());
+        assertEquals("9", boxedCopy.getSmall());
+        assertEquals("中", boxedCopy.getLetter());
+        assertEquals("42", boxedCopy.getCount());
+        assertEquals("123456789123456789", boxedCopy.getBig());
+        assertEquals("1.5", boxedCopy.getReal());
+        assertEquals("3.25", boxedCopy.getPrecise());
+
+        var nullBoxed = new Boxed(null, null, null, null, null, null, null, null);
+        var nullCopy = new AllTextTarget();
+        operation(Kind.COPY, Boxed.class, AllTextTarget.class).apply(nullBoxed, nullCopy, Set.of());
+        for (var value : List.of(nullCopy.getBool(), nullCopy.getTiny(), nullCopy.getSmall(), nullCopy.getLetter(),
+                nullCopy.getCount(), nullCopy.getBig(), nullCopy.getReal(), nullCopy.getPrecise())) {
+            assertEquals("保留", value);
+        }
+        assertEquals(new AllTextRecord(null, null, null, null, null, null, null, null),
+                operation(Kind.RECORD, Boxed.class, AllTextRecord.class).apply(nullBoxed, null, Set.of()));
+
+        var text = new AllTextSource();
+        var primTarget = new PrimitiveTarget();
+        operation(Kind.COPY, AllTextSource.class, PrimitiveTarget.class).apply(text, primTarget, Set.of());
+        assertTrue(primTarget.isBool());
+        assertEquals((byte) 7, primTarget.getTiny());
+        assertEquals((short) 9, primTarget.getSmall());
+        assertEquals('中', primTarget.getLetter());
+        assertEquals(42, primTarget.getCount());
+        assertEquals(123456789123456789L, primTarget.getBig());
+        assertEquals(1.5F, primTarget.getReal());
+        assertEquals(3.25D, primTarget.getPrecise());
+        var boxedTarget = new BoxedTarget();
+        operation(Kind.COPY, AllTextSource.class, BoxedTarget.class).apply(text, boxedTarget, Set.of());
+        assertEquals(Boolean.TRUE, boxedTarget.getBool());
+        assertEquals((byte) 7, boxedTarget.getTiny());
+        assertEquals((short) 9, boxedTarget.getSmall());
+        assertEquals('中', boxedTarget.getLetter());
+        assertEquals(42, boxedTarget.getCount());
+        assertEquals(123456789123456789L, boxedTarget.getBig());
+        assertEquals(1.5F, boxedTarget.getReal());
+        assertEquals(3.25D, boxedTarget.getPrecise());
+        assertEquals(new Primitives(true, (byte) 7, (short) 9, '中', 42, 123456789123456789L, 1.5F, 3.25D),
+                operation(Kind.RECORD, AllTextSource.class, Primitives.class).apply(text, null, Set.of()));
+        assertEquals(new Boxed(true, (byte) 7, (short) 9, '中', 42, 123456789123456789L, 1.5F, 3.25D),
+                operation(Kind.RECORD, AllTextSource.class, Boxed.class).apply(text, null, Set.of()));
+
+        assertEquals(new Primitives(true, (byte) -128, (short) 32767, 'x', Integer.MIN_VALUE, Long.MAX_VALUE, 1500.0F, -0.0D),
+                operation(Kind.RECORD, EdgeTextSource.class, Primitives.class).apply(new EdgeTextSource(), null, Set.of()));
+        var special = (Primitives) operation(Kind.RECORD, SpecialTextSource.class, Primitives.class)
+                .apply(new SpecialTextSource(), null, Set.of());
+        assertFalse(special.bool());
+        assertTrue(Float.isNaN(special.real()));
+        assertEquals(Double.POSITIVE_INFINITY, special.precise());
+        assertEquals((byte) 0, special.tiny());
+        assertEquals((short) 0, special.small());
+        assertEquals('\0', special.letter());
+        assertEquals(0, special.count());
+        assertEquals(0L, special.big());
+        assertFalse(((Primitives) operation(Kind.RECORD, BooleanTextSource.class, Primitives.class)
+                .apply(new BooleanTextSource(), null, Set.of())).bool());
+        assertEquals('x', ((Primitives) operation(Kind.RECORD, MultiCharSource.class, Primitives.class)
+                .apply(new MultiCharSource(), null, Set.of())).letter());
+
+        var ignoredTarget = new PrimitiveTarget();
+        ignoredTarget.setCount(99);
+        operation(Kind.COPY, AllTextSource.class, PrimitiveTarget.class).apply(text, ignoredTarget, Set.of("count"));
+        assertEquals(99, ignoredTarget.getCount());
+        assertTrue(ignoredTarget.isBool());
+        assertEquals(0, ((Primitives) operation(Kind.RECORD, AllTextSource.class, Primitives.class)
+                .apply(text, null, Set.of("count"))).count());
+        var ignoredText = new AllTextTarget();
+        operation(Kind.COPY, PrimitiveSource.class, AllTextTarget.class).apply(prim, ignoredText, Set.of("count", "tiny"));
+        assertEquals("保留", ignoredText.getCount());
+        assertEquals("保留", ignoredText.getTiny());
+        assertEquals("true", ignoredText.getBool());
+
+        // String 源为 null：copy 保留目标原值、Record 组件取零值；基本类型零值转为对应字符串
+        var nullTextTarget = new PrimitiveTarget();
+        nullTextTarget.setCount(99);
+        nullTextTarget.setLetter('?');
+        operation(Kind.COPY, NullTextSource.class, PrimitiveTarget.class).apply(new NullTextSource(), nullTextTarget, Set.of());
+        assertEquals(99, nullTextTarget.getCount());
+        assertEquals('?', nullTextTarget.getLetter());
+        assertFalse(nullTextTarget.isBool());
+        assertEquals(new Primitives(false, (byte) 0, (short) 0, '\0', 0, 0L, 0F, 0D),
+                operation(Kind.RECORD, NullTextSource.class, Primitives.class).apply(new NullTextSource(), null, Set.of()));
+        assertEquals(new AllTextRecord("false", "0", "0", "\0", "0", "0", "0.0", "0.0"),
+                operation(Kind.RECORD, PrimitiveSource.class, AllTextRecord.class)
+                        .apply(new PrimitiveSource(false, (byte) 0, (short) 0, '\0', 0, 0L, 0F, 0D), null, Set.of()));
+    }
+
+    @Test
+    void invalidTextConversionsThrowOriginalExceptions() {
+        assertThrows(NumberFormatException.class, () -> operation(Kind.COPY, BadIntSource.class, PrimitiveTarget.class)
+                .apply(new BadIntSource(), new PrimitiveTarget(), Set.of()));
+        assertThrows(NumberFormatException.class, () -> operation(Kind.RECORD, BadIntSource.class, Primitives.class)
+                .apply(new BadIntSource(), null, Set.of()));
+        assertThrows(NumberFormatException.class, () -> operation(Kind.COPY, BadLongSource.class, PrimitiveTarget.class)
+                .apply(new BadLongSource(), new PrimitiveTarget(), Set.of()));
+        assertThrows(NumberFormatException.class, () -> operation(Kind.COPY, BadByteSource.class, PrimitiveTarget.class)
+                .apply(new BadByteSource(), new PrimitiveTarget(), Set.of()));
+        assertThrows(NumberFormatException.class, () -> operation(Kind.RECORD, BadByteSource.class, Primitives.class)
+                .apply(new BadByteSource(), null, Set.of()));
+        assertThrows(NumberFormatException.class, () -> operation(Kind.COPY, BadShortSource.class, PrimitiveTarget.class)
+                .apply(new BadShortSource(), new PrimitiveTarget(), Set.of()));
+        assertThrows(NumberFormatException.class, () -> operation(Kind.COPY, BadFloatSource.class, PrimitiveTarget.class)
+                .apply(new BadFloatSource(), new PrimitiveTarget(), Set.of()));
+        assertThrows(NumberFormatException.class, () -> operation(Kind.COPY, BadDoubleSource.class, PrimitiveTarget.class)
+                .apply(new BadDoubleSource(), new PrimitiveTarget(), Set.of()));
+        assertThrows(StringIndexOutOfBoundsException.class, () -> operation(Kind.COPY, EmptyCharSource.class, PrimitiveTarget.class)
+                .apply(new EmptyCharSource(), new PrimitiveTarget(), Set.of()));
+        assertThrows(StringIndexOutOfBoundsException.class, () -> operation(Kind.RECORD, EmptyCharSource.class, Primitives.class)
+                .apply(new EmptyCharSource(), null, Set.of()));
+    }
+
+    @Test
+    void sameTypeMatrixCompilesAndRuns() throws Exception {
+        var source = new SameSource();
+        var copy = new SameTarget();
+        operation(Kind.COPY, SameSource.class, SameTarget.class).apply(source, copy, Set.of());
+        assertTrue(copy.isBool());
+        assertEquals((byte) -7, copy.getTiny());
+        assertEquals((short) -9, copy.getSmall());
+        assertEquals('同', copy.getLetter());
+        assertEquals(123, copy.getCount());
+        assertEquals(-123456789123456789L, copy.getBig());
+        assertEquals(-0.5F, copy.getReal());
+        assertEquals(6.25D, copy.getPrecise());
+        assertEquals(Boolean.TRUE, copy.getBoxedBool());
+        assertEquals(Byte.valueOf((byte) 7), copy.getBoxedTiny());
+        assertEquals(Short.valueOf((short) 9), copy.getBoxedSmall());
+        assertEquals(Character.valueOf('包'), copy.getBoxedLetter());
+        assertEquals(Integer.valueOf(456), copy.getBoxedCount());
+        assertEquals(Long.valueOf(987654321098765432L), copy.getBoxedBig());
+        assertEquals(Float.valueOf(2.5F), copy.getBoxedReal());
+        assertEquals(Double.valueOf(-8.75D), copy.getBoxedPrecise());
+        assertEquals("same", copy.getText());
+        assertEquals("42", copy.getNumericText());
+        assertEquals("保留", copy.getNullText());
+        assertEquals(List.of("值"), copy.getValues());
+
+        var expected = new SameRecord(true, (byte) -7, (short) -9, '同', 123, -123456789123456789L, -0.5F, 6.25D,
+                true, (byte) 7, (short) 9, '包', 456, 987654321098765432L, 2.5F, -8.75D,
+                "same", "42", null, List.of("值"));
+        assertEquals(expected, operation(Kind.RECORD, SameSource.class, SameRecord.class).apply(source, null, Set.of()));
+
+        var wrapTarget = new WrapTarget();
+        operation(Kind.COPY, WrapSource.class, WrapTarget.class).apply(new WrapSource(), wrapTarget, Set.of());
+        assertEquals(Integer.valueOf(7), wrapTarget.getCount());
+        assertEquals(8, wrapTarget.getNum());
+        assertEquals(Long.valueOf(9L), wrapTarget.getBig());
+        assertEquals(10L, wrapTarget.getBoxedBig());
+
+        var objectTarget = new ObjectTarget();
+        operation(Kind.COPY, SameSource.class, ObjectTarget.class).apply(source, objectTarget, Set.of());
+        assertEquals("same", objectTarget.getText());
+        assertEquals("序列", objectTarget.getSeq());
+        var objectCopy = new ObjectTarget();
+        operation(Kind.COPY, ObjectSource.class, ObjectTarget.class).apply(new ObjectSource(), objectCopy, Set.of());
+        assertEquals("对象", objectCopy.getText());
+        assertEquals("保留", objectCopy.getSeq());
+        var textTarget = new TextTarget();
+        operation(Kind.COPY, ObjectSource.class, TextTarget.class).apply(new ObjectSource(), textTarget, Set.of());
+        assertEquals("旧", textTarget.getText());
+
+        var mixed = new MixedTextSource();
+        var mixedCopy = new MixedTextTarget();
+        operation(Kind.COPY, MixedTextSource.class, MixedTextTarget.class).apply(mixed, mixedCopy, Set.of());
+        assertEquals("42", mixedCopy.getCount());
+        assertEquals(5, mixedCopy.getNumber());
+        assertEquals("文本", mixedCopy.getText());
+        assertEquals(7L, mixedCopy.getBig());
+        assertEquals(Integer.valueOf(9), mixedCopy.getBoxed());
+        assertEquals(new MixedTextRecord("42", 5, "文本", 7L, 9),
+                operation(Kind.RECORD, MixedTextSource.class, MixedTextRecord.class).apply(mixed, null, Set.of()));
+
+        var nullBoxed = new Boxed(null, null, null, null, null, null, null, null);
+        assertEquals(nullBoxed, operation(Kind.RECORD, Boxed.class, Boxed.class).apply(nullBoxed, null, Set.of()));
+    }
+
+    @Test
+    void generatedOperationsAreStatelessFastAndTerminate() throws Exception {
+        var copy = operation(Kind.COPY, SameSource.class, SameTarget.class);
+        var record = operation(Kind.RECORD, SameSource.class, SameRecord.class);
+        var textCopy = operation(Kind.COPY, AllTextSource.class, PrimitiveTarget.class);
+        var expectedRecord = new SameRecord(true, (byte) -7, (short) -9, '同', 123, -123456789123456789L,
+                -0.5F, 6.25D, true, (byte) 7, (short) 9, '包', 456, 987654321098765432L, 2.5F, -8.75D,
+                "same", "42", null, List.of("值"));
+        var source = new SameSource();
+        var target = new SameTarget();
+        var text = new AllTextSource();
+        var primTarget = new PrimitiveTarget();
+        assertTimeoutPreemptively(java.time.Duration.ofSeconds(30), () -> {
+            var started = System.nanoTime();
+            for (int i = 0; i < 10_000; i++) {
+                copy.apply(source, target, Set.of());
+                assertEquals(expectedRecord, record.apply(source, null, Set.of()));
+                textCopy.apply(text, primTarget, Set.of());
+                assertEquals(42, primTarget.getCount());
+            }
+            var elapsed = java.time.Duration.ofNanos(System.nanoTime() - started);
+            assertEquals("same", target.getText());
+            assertEquals((byte) -7, target.getTiny());
+            assertEquals("保留", target.getNullText());
+            assertEquals((short) 9, primTarget.getSmall());
+            assertTrue(elapsed.compareTo(java.time.Duration.ofSeconds(15)) < 0, "生成代码调用耗时过长：" + elapsed);
+        });
+
+        var cyclic = new NodeSource();
+        cyclic.setName("环");
+        cyclic.setNext(cyclic);
+        var nodeCopy = operation(Kind.COPY, NodeSource.class, NodeSource.class);
+        var nodeTarget = new NodeSource();
+        assertTimeoutPreemptively(java.time.Duration.ofSeconds(10), () -> {
+            nodeCopy.apply(cyclic, nodeTarget, Set.of());
+            assertEquals("环", nodeTarget.getName());
+            assertSame(cyclic, nodeTarget.getNext());
+            nodeCopy.apply(cyclic, cyclic, Set.of());
+            assertSame(cyclic, cyclic.getNext());
+        });
+        var nodeRecorded = (NodeRecord) operation(Kind.RECORD, NodeSource.class, NodeRecord.class)
+                .apply(cyclic, null, Set.of());
+        assertEquals("环", nodeRecorded.name());
+        assertSame(cyclic, nodeRecorded.next());
+    }
+
+    @Test
     void registryMatchesOnlyExactTypes() throws Exception {
         var base = operation(Kind.COPY, Source.class, Target.class);
         var baseRegistry = new BeanOperationsRegistry(base);
@@ -215,6 +513,30 @@ public class BeanUtilsAotTest {
         var descriptors = BeanUtilsAotProcessor.describe(calls, getClass().getClassLoader());
         assertEquals(2, descriptors.size());
         assertEquals(Child.class, descriptors.getFirst().source());
+    }
+
+    @Test
+    void checkedExceptionsOnlyWrapWhenDeclared() throws Exception {
+        var plain = BeanOperationDescriptor.create(Kind.COPY, Source.class, Target.class);
+        var plainCode = BeanOperationSourceGenerator.source(plain, BeanOperationSourceGenerator.className(plain));
+        assertFalse(plainCode.contains("try {"), plainCode);
+        assertFalse(plainCode.contains("catch ("), plainCode);
+        assertTrue(plainCode.contains("\n        return t;\n"), plainCode);
+        assertTrue(plainCode.contains("\n            var v0 = s."), plainCode);
+        assertFalse(plainCode.contains("\n                    if (!ignored.contains("), plainCode);
+        var record = BeanOperationDescriptor.create(Kind.RECORD, Source.class, Result.class);
+        assertFalse(BeanOperationSourceGenerator.source(record, BeanOperationSourceGenerator.className(record)).contains("try {"));
+        // Record 规范构造器不允许声明 throws，抛出运行期异常时无需包装
+        var throwingRecord = BeanOperationDescriptor.create(Kind.RECORD, Source.class, ThrowingRecord.class);
+        assertFalse(BeanOperationSourceGenerator.source(throwingRecord, BeanOperationSourceGenerator.className(throwingRecord))
+                .contains("try {"));
+        var nullReader = BeanOperationDescriptor.create(Kind.NULL_PROPERTIES, Source.class, Object.class);
+        assertFalse(BeanOperationSourceGenerator.source(nullReader, BeanOperationSourceGenerator.className(nullReader)).contains("try {"));
+
+        var checkedSource = BeanOperationDescriptor.create(Kind.COPY, CheckedSource.class, Target.class);
+        var checkedSourceCode = BeanOperationSourceGenerator.source(checkedSource, BeanOperationSourceGenerator.className(checkedSource));
+        assertTrue(checkedSourceCode.contains("try {"), checkedSourceCode);
+        assertTrue(checkedSourceCode.contains("} catch (RuntimeException | Error e) {"), checkedSourceCode);
     }
 
     @Test

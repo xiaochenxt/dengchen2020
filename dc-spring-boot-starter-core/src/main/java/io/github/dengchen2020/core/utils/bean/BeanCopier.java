@@ -59,6 +59,9 @@ public abstract class BeanCopier
 
     public static class Generator extends AbstractClassGenerator {
         private static final Source SOURCE = new Source(BeanCopier.class.getName());
+        private static final Set<Class<?>> PRIMITIVE_WRAPPERS = Set.of(
+                Boolean.class, Byte.class, Short.class, Character.class,
+                Integer.class, Long.class, Float.class, Double.class);
         private Class source;
         private Class target;
         private boolean useConverter;
@@ -200,7 +203,21 @@ public abstract class BeanCopier
 
                         Class getterType = getter.getPropertyType();
                         Class setterType = setter.getPropertyType();
-                        if (getterType.isPrimitive() && !setterType.isPrimitive()) {
+                        if (isTextConvertible(getterType, setterType)) {
+                            if (setterType == String.class) {
+                                if (getterType.isPrimitive()) {
+                                    // 基本类型直接调用包装类的 toString(基本类型)，不装箱
+                                    var wrapperType = Type.getType(getWrapperType(getterType));
+                                    e.invoke_static(wrapperType, new Signature("toString",
+                                            Type.getType(String.class), new Type[]{Type.getType(getterType)}), false);
+                                } else {
+                                    e.invoke_static(Type.getType(String.class), new Signature("valueOf",
+                                            Type.getType(String.class), new Type[]{Constants.TYPE_OBJECT}), false);
+                                }
+                            } else {
+                                parseText(e, setterType);
+                            }
+                        } else if (getterType.isPrimitive() && !setterType.isPrimitive()) {
                             e.box(readSignature.getReturnType());
                         } else if (!getterType.isPrimitive() && setterType.isPrimitive()) {
                             e.unbox_or_zero(writeSignature.getArgumentTypes()[0]);
@@ -222,7 +239,60 @@ public abstract class BeanCopier
             Class getterType = getter.getPropertyType();
             Class setterType = setter.getPropertyType();
             if (setterType.isAssignableFrom(getterType)) return true;
-            return isPrimitiveWrapperPair(getterType, setterType);
+            if (isPrimitiveWrapperPair(getterType, setterType)) return true;
+            return isTextConvertible(getterType, setterType);
+        }
+
+        private static boolean isTextConvertible(Class getterType, Class setterType) {
+            if (setterType == String.class) {
+                return getterType != void.class && (getterType.isPrimitive() || PRIMITIVE_WRAPPERS.contains(getterType));
+            }
+            if (getterType == String.class) {
+                return setterType != void.class && (setterType.isPrimitive() || PRIMITIVE_WRAPPERS.contains(setterType));
+            }
+            return false;
+        }
+
+        /** 栈顶为源 String，解析为目标基本类型/包装类；格式非法时运行期直接抛出。 */
+        private static void parseText(CodeEmitter e, Class setterType) {
+            if (setterType == char.class || setterType == Character.class) {
+                e.push(0);
+                e.invoke_virtual(Type.getType(String.class), new Signature("charAt", Type.CHAR_TYPE, new Type[]{Type.INT_TYPE}));
+                if (setterType == Character.class) e.box(Type.CHAR_TYPE);
+                return;
+            }
+            var primitive = setterType.isPrimitive() ? setterType : primitiveOf(setterType);
+            var wrapperType = Type.getType(getWrapperType(primitive));
+            if (setterType.isPrimitive()) {
+                // 原始类型目标用 parseXxx(String) 直接得原始值，避免 valueOf 装箱再拆箱
+                e.invoke_static(wrapperType, new Signature(parseMethodName(primitive), Type.getType(primitive),
+                        new Type[]{Type.getType(String.class)}), false);
+            } else {
+                e.invoke_static(wrapperType, new Signature("valueOf", wrapperType, new Type[]{Type.getType(String.class)}), false);
+            }
+        }
+
+        private static String parseMethodName(Class primitive) {
+            if (primitive == boolean.class) return "parseBoolean";
+            if (primitive == byte.class) return "parseByte";
+            if (primitive == short.class) return "parseShort";
+            if (primitive == int.class) return "parseInt";
+            if (primitive == long.class) return "parseLong";
+            if (primitive == float.class) return "parseFloat";
+            if (primitive == double.class) return "parseDouble";
+            throw new IllegalArgumentException("Not a parsable primitive type: " + primitive);
+        }
+
+        private static Class primitiveOf(Class wrapperType) {
+            if (wrapperType == Integer.class) return int.class;
+            if (wrapperType == Long.class) return long.class;
+            if (wrapperType == Double.class) return double.class;
+            if (wrapperType == Float.class) return float.class;
+            if (wrapperType == Boolean.class) return boolean.class;
+            if (wrapperType == Byte.class) return byte.class;
+            if (wrapperType == Short.class) return short.class;
+            if (wrapperType == Character.class) return char.class;
+            throw new IllegalArgumentException("Not a primitive wrapper type: " + wrapperType);
         }
 
         private static boolean isPrimitiveWrapperPair(Class getterType, Class setterType) {
