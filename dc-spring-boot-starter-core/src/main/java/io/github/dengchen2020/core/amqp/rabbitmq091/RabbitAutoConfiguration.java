@@ -9,6 +9,7 @@ import org.springframework.amqp.core.*;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.amqp.rabbit.retry.MessageRecoverer;
 import org.springframework.amqp.support.converter.MessageConverter;
+import org.springframework.boot.amqp.autoconfigure.ConnectionFactoryCustomizer;
 import org.springframework.boot.amqp.autoconfigure.RabbitTemplateCustomizer;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -102,6 +103,10 @@ public final class RabbitAutoConfiguration {
     @Configuration(proxyBeanMethods = false)
     static class RabbitTemplateCustomizer40AutoConfiguration {
         @Bean
+        static ConnectionFactoryCustomizer dcRabbitConnectionFactoryCustomizer() {
+            return factory -> factory.setThreadFactory(Thread.ofVirtual().name("amqp-client-", 0).factory());
+        }
+        @Bean
         static RabbitTemplateCustomizer dcRabbitTemplateCustomizer(RabbitTemplate.ConfirmCallback confirmCallback, RabbitTemplate.ReturnsCallback returnsCallback) {
             return template -> {
                 template.setTaskExecutor(new VirtualThreadTaskExecutor("rabbitmq-"));
@@ -117,6 +122,10 @@ public final class RabbitAutoConfiguration {
     @ConditionalOnSpringBootVersion(equalOrNewer = "4.2.0")
     @Configuration(proxyBeanMethods = false)
     static class RabbitTemplateCustomizer42AutoConfiguration {
+        @Bean
+        static org.springframework.boot.rabbitmq.autoconfigure.ConnectionFactoryCustomizer dcRabbitConnectionFactoryCustomizer() {
+            return factory -> factory.setThreadFactory(Thread.ofVirtual().name("amqp-client-", 0).factory());
+        }
         @Bean
         static org.springframework.boot.rabbitmq.autoconfigure.RabbitTemplateCustomizer  dcRabbitTemplateCustomizer(RabbitTemplate.ConfirmCallback confirmCallback, RabbitTemplate.ReturnsCallback returnsCallback) {
             return template -> {
