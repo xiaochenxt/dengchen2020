@@ -30,6 +30,7 @@ class DcRuntimeHintsRegistrar implements RuntimeHintsRegistrar {
         geom(aotUtils);
         //jackson(aotUtils);
         mybatis(aotUtils);
+        jedis(aotUtils);
     }
 
     /**
@@ -221,6 +222,24 @@ class DcRuntimeHintsRegistrar implements RuntimeHintsRegistrar {
                         name -> name.endsWith(".dtd") || name.endsWith(".xsd")).toArray(EMPTY_STRING_ARRAY));
             } catch (IOException ignored) {}
         });
+    }
+
+    private void jedis(AotUtils aotUtils) {
+        var jedis = aotUtils.loadClass("redis.clients.jedis.commands.DatabasePipelineCommands");
+        if (jedis != null) {
+            aotUtils.runWithIgnoreIllegalArgument(() -> aotUtils.hints().proxies().registerJdkProxy(builder -> builder
+                    .onReachableType(TypeReference.of(jedis))
+                    .proxiedInterfaces(
+                            TypeReference.of(jedis),
+                            TypeReference.of("java.io.Closeable"),
+                            TypeReference.of("redis.clients.jedis.commands.PipelineCommands"),
+                            TypeReference.of("redis.clients.jedis.commands.PipelineBinaryCommands"),
+                            TypeReference.of("redis.clients.jedis.commands.RedisModulePipelineCommands"),
+                            TypeReference.of("org.springframework.data.redis.connection.jedis.JedisInvoker$ResponseCommands"),
+                            TypeReference.of("org.springframework.aop.SpringProxy"),
+                            TypeReference.of("org.springframework.aop.framework.Advised"),
+                            TypeReference.of("org.springframework.core.DecoratingProxy"))));
+        }
     }
 
 }
