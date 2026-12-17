@@ -96,7 +96,14 @@ S3Service s3 = new S3Service("https://s3.example.com", "ak", "sk", Region.CN_NOR
 String url = s3.uploadFile("bucket", "key", inputStream, contentLength, "image/png");
 ResponseInputStream<GetObjectResponse> res = s3.downloadFile("bucket", "key");
 s3.deleteFile("bucket", "key");
-String downloadUrl = s3.generatePresignedDownloadUrl("bucket", "key", Duration.ofHours(1));
+```
+
+预签名（S3PresignedService，与 S3Service 分离以降低 native-image 可达性）：
+
+```java
+S3PresignedService presigned = new S3PresignedService("https://s3.example.com", "ak", "sk", Region.CN_NORTH_1, null);
+String downloadUrl = presigned.generatePresignedDownloadUrl("bucket", "key", Duration.ofHours(1));
+S3PresignedUploadUrlInfo uploadInfo = presigned.generatePresignedUploadUrl("bucket", "key", Duration.ofHours(1));
 ```
 
 图片压缩（ImageUtils）— 位于 `io.github.dengchen2020.core.utils.image` 包，纯 Java 实现的 PNG/JPEG 编解码，不依赖 java.desktop：

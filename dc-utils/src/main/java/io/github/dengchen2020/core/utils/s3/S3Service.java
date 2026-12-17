@@ -10,14 +10,10 @@ import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.*;
-import software.amazon.awssdk.services.s3.presigner.S3Presigner;
-import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
-import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
 
 import java.io.File;
 import java.io.InputStream;
 import java.net.URI;
-import java.time.Duration;
 import java.util.Objects;
 import java.util.function.UnaryOperator;
 
@@ -30,15 +26,10 @@ import java.util.function.UnaryOperator;
 public class S3Service implements AutoCloseable {
 
     private final S3Client s3Client;
-    private final S3Presigner s3Presigner;
     private final String apiEndpointCname;
 
     public S3Client getS3Client() {
         return s3Client;
-    }
-
-    public S3Presigner getS3Presigner() {
-        return s3Presigner;
     }
 
     public String getApiEndpointCname() {
@@ -69,11 +60,6 @@ public class S3Service implements AutoCloseable {
                 .endpointOverride(endpoint)
                 .region(region);
         this.s3Client = s3ClientBuilder.build();
-        var s3PresignerBuilder = S3Presigner.builder()
-                .credentialsProvider(credentialsProvider)
-                .endpointOverride(endpoint)
-                .region(region);
-        this.s3Presigner = s3PresignerBuilder.build();
     }
 
     /**
@@ -355,80 +341,6 @@ public class S3Service implements AutoCloseable {
     }
 
     /**
-     * 生成预签名上传url
-     * @param bucketName 存储桶名称
-     * @param key 文件名（严禁带有?参数，可能导致无权限，一定要的话，可在获得链接后拼接）
-     * @param duration 签名有效期
-     * @return 预签名上传链接
-     */
-    public S3PresignedUploadUrlInfo generatePresignedUploadUrl(String bucketName, String key, Duration duration) {
-        return generatePresignedUploadUrl(bucketName, key, duration, null);
-    }
-
-    /**
-     * 生成预签名上传url
-     * @param bucketName 存储桶名称
-     * @param key 文件名（严禁带有?参数，可能导致无权限，一定要的话，可在获得链接后拼接）
-     * @param duration 签名有效期
-     * @param requestCustomizer 请求定制配置
-     * @return 预签名上传链接
-     */
-    public S3PresignedUploadUrlInfo generatePresignedUploadUrl(String bucketName, String key, Duration duration,@Nullable UnaryOperator<PutObjectRequest.Builder> requestCustomizer) {
-        var putObjectRequestBuilder = PutObjectRequest.builder()
-                .bucket(bucketName)
-                .key(key);
-        PutObjectRequest putObjectRequest;
-        if (requestCustomizer != null) {
-            putObjectRequest = requestCustomizer.apply(putObjectRequestBuilder).build();
-        } else {
-            putObjectRequest = putObjectRequestBuilder.build();
-        }
-        PutObjectPresignRequest presignRequest = PutObjectPresignRequest.builder()
-                .signatureDuration(duration)
-                .putObjectRequest(putObjectRequest)
-                .build();
-        var request = s3Presigner.presignPutObject(presignRequest);
-        return new S3PresignedUploadUrlInfo(apiEndpointCname + "/"+bucketName+"/" + key, request.url().toString());
-    }
-
-    /**
-     * 生成预签名下载url
-     * @param bucketName 存储桶名称
-     * @param key 文件名
-     * @param duration 签名有效期
-     * @return 预签名下载链接
-     */
-    public String generatePresignedDownloadUrl(String bucketName, String key, Duration duration) {
-        return generatePresignedDownloadUrl(bucketName, key, duration, null);
-    }
-
-    /**
-     * 生成预签名下载url
-     * @param bucketName 存储桶名称
-     * @param key 文件名
-     * @param duration 签名有效期
-     * @param requestCustomizer 请求定制配置
-     * @return 预签名下载链接
-     */
-    public String generatePresignedDownloadUrl(String bucketName, String key, Duration duration,@Nullable UnaryOperator<GetObjectRequest.Builder> requestCustomizer) {
-        var getObjectRequestBuilder = GetObjectRequest.builder()
-                .bucket(bucketName)
-                .key(key);
-        GetObjectRequest getObjectRequest;
-        if (requestCustomizer != null) {
-            getObjectRequest = requestCustomizer.apply(getObjectRequestBuilder).build();
-        } else {
-            getObjectRequest = getObjectRequestBuilder.build();
-        }
-        GetObjectPresignRequest presignRequest = GetObjectPresignRequest.builder()
-                .signatureDuration(duration)
-                .getObjectRequest(getObjectRequest)
-                .build();
-        var request = s3Presigner.presignGetObject(presignRequest);
-        return request.url().toString();
-    }
-
-    /**
      * 删除文件
      *
      * @param bucketName 存储桶名称
@@ -463,7 +375,6 @@ public class S3Service implements AutoCloseable {
     @Override
     public void close() {
         s3Client.close();
-        s3Presigner.close();
     }
 
 }
