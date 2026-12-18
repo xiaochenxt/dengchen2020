@@ -1,7 +1,6 @@
 package io.github.dengchen2020.core.jdbc;
 
-import jakarta.validation.constraints.Min;
-import org.hibernate.validator.constraints.Range;
+import jakarta.validation.constraints.Max;
 
 import java.util.Objects;
 
@@ -28,13 +27,12 @@ public class PageParam implements Page {
     /**
      * 页码，值>0，默认1
      */
-    @Min(value = 1)
     private int page = 1;
 
     /**
      * 每页数据条数，值在0-100，默认10；size=0，没有列表信息，只查总数total
      */
-    @Range(min = 0, max = 100)
+    @Max(100)
     private int size = 10;
 
     /**
