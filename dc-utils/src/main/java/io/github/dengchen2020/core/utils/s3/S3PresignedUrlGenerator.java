@@ -8,6 +8,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -64,6 +65,10 @@ public final class S3PresignedUrlGenerator {
      * 地域
      */
     private final String region;
+    /**
+     * 按 UTC 日期缓存的派生签名密钥
+     */
+    private volatile SigningKeyCache signingKeyCache;
 
     /**
      * @param apiEndpoint 例如：<a href="https://s3.regru.cloud">https://s3.regru.cloud</a>
@@ -88,8 +93,8 @@ public final class S3PresignedUrlGenerator {
         var rawPath = uri.getRawPath();
         this.basePath = rawPath != null ? rawPath : "";
         this.ipEndpoint = isIpAddress(host, true);
-        this.accessKeyId = accessKeyId;
-        this.signingSecret = ("AWS4" + secretKey).getBytes(StandardCharsets.UTF_8);
+        this.accessKeyId = accessKeyId.trim();
+        this.signingSecret = ("AWS4" + secretKey.trim()).getBytes(StandardCharsets.UTF_8);
         this.region = "aws-global".equals(region) ? "us-east-1" : region;
     }
 
@@ -155,8 +160,24 @@ public final class S3PresignedUrlGenerator {
             customHeaders = options.headers;
             customQueryParams = options.queryParams;
         }
-        var amzDate = AMZ_DATE.format(now);
-        var date = DATE_STAMP.format(now);
+        var utc = LocalDateTime.ofEpochSecond(now.getEpochSecond(), 0, ZoneOffset.UTC);
+        var year = utc.getYear();
+        String amzDate;
+        String date;
+        if (year >= 1000 && year <= 9999) {
+            var amzChars = new char[16];
+            writeDate(utc, amzChars);
+            amzChars[8] = 'T';
+            writeTwoDigits(utc.getHour(), amzChars, 9);
+            writeTwoDigits(utc.getMinute(), amzChars, 11);
+            writeTwoDigits(utc.getSecond(), amzChars, 13);
+            amzChars[15] = 'Z';
+            amzDate = new String(amzChars);
+            date = new String(amzChars, 0, 8);
+        } else {
+            amzDate = AMZ_DATE.format(now);
+            date = DATE_STAMP.format(now);
+        }
         var scope = date + "/" + region + "/s3/aws4_request";
         var credential = accessKeyId + "/" + scope;
         var expires = duration.getSeconds();
@@ -209,8 +230,7 @@ public final class S3PresignedUrlGenerator {
                 + canonicalHeaders + "\n" + signedHeaders + "\n" + UNSIGNED_PAYLOAD;
         var stringToSign = ALGORITHM + "\n" + amzDate + "\n" + scope + "\n"
                 + HEX.formatHex(DigestUtils.sha256(canonicalRequest));
-        var signingKey = hmac(signingSecret, date);
-        signingKey = hmac(hmac(hmac(signingKey, region), "s3"), "aws4_request");
+        var signingKey = signingKey(date);
         var signature = HEX.formatHex(hmac(signingKey, stringToSign));
 
         return scheme + "://" + host + canonicalUri + "?" + customQuery
@@ -281,6 +301,18 @@ public final class S3PresignedUrlGenerator {
         return true;
     }
 
+    private static void writeDate(LocalDateTime utc, char[] out) {
+        writeTwoDigits(utc.getYear() / 100, out, 0);
+        writeTwoDigits(utc.getYear() % 100, out, 2);
+        writeTwoDigits(utc.getMonthValue(), out, 4);
+        writeTwoDigits(utc.getDayOfMonth(), out, 6);
+    }
+
+    private static void writeTwoDigits(int value, char[] out, int offset) {
+        out[offset] = (char) ('0' + value / 10);
+        out[offset + 1] = (char) ('0' + value % 10);
+    }
+
     private static String uriEncode(String value, boolean encodeSlash) {
         var bytes = value.getBytes(StandardCharsets.UTF_8);
         var sb = new StringBuilder(bytes.length + 16);
@@ -315,8 +347,24 @@ public final class S3PresignedUrlGenerator {
         return sb.toString();
     }
 
+    private byte[] signingKey(String date) {
+        var cached = signingKeyCache;
+        if (cached != null && cached.date().equals(date)) return cached.key();
+        var key = deriveSigningKey(date);
+        signingKeyCache = new SigningKeyCache(date, key);
+        return key;
+    }
+
+    private byte[] deriveSigningKey(String date) {
+        var key = hmac(signingSecret, date);
+        return hmac(hmac(hmac(key, region), "s3"), "aws4_request");
+    }
+
     private static byte[] hmac(byte[] key, String data) {
         return HMACUtils.sign(data.getBytes(StandardCharsets.UTF_8), key, HMACUtils.HMAC_SHA256);
+    }
+
+    private record SigningKeyCache(String date, byte[] key) {
     }
 
     /**

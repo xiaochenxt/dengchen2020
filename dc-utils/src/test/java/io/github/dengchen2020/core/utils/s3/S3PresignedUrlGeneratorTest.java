@@ -72,6 +72,7 @@ public abstract class S3PresignedUrlGeneratorTest {
             durationCases();
             credentialsAndTokenCases();
             localeAndTimezoneCases();
+            dateAndKeyCacheCases();
             invalidInputCases();
             concurrencyCases();
             performanceCases();
@@ -538,6 +539,16 @@ public abstract class S3PresignedUrlGeneratorTest {
         var genSpecial = new S3PresignedUrlGenerator(ENDPOINT, specialAk, specialSk, REGION, null);
         assertSame("凭证含特殊字符", sdkSpecial, genUrl(genSpecial, "GET", BUCKET, KEY, ONE_HOUR, sdkSpecial, null));
 
+        String paddedAk = " \tAKIAIOSFODNN7EXAMPLE\n";
+        String paddedSk = "  wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY \t";
+        String sdkPadded;
+        try (var svc = new S3PresignedService(ENDPOINT, paddedAk, paddedSk, Region.of(REGION), null)) {
+            sdkPadded = svc.generatePresignedDownloadUrl(BUCKET, KEY, ONE_HOUR, null);
+        }
+        var genPadded = new S3PresignedUrlGenerator(ENDPOINT, paddedAk, paddedSk, REGION, null);
+        assertSame("凭证首尾空白与 SDK 一致", sdkPadded,
+                genUrl(genPadded, "GET", BUCKET, KEY, ONE_HOUR, sdkPadded, null));
+
         String unicodeSk = "密钥+/😀";
         String sdkUnicodeSecret;
         try (var svc = new S3PresignedService(ENDPOINT, AK, unicodeSk, Region.of(REGION), null)) {
@@ -597,6 +608,81 @@ public abstract class S3PresignedUrlGeneratorTest {
             checkThrows("生成器拒绝非法 duration=" + d,
                     () -> gen.generateUrl("GET", BUCKET, "a.txt", d, FIXED_TIME, null));
         }
+    }
+
+    private static void dateAndKeyCacheCases() {
+        Instant day1 = Instant.parse("2026-12-18T00:00:00Z");
+        Instant day2 = Instant.parse("2026-12-19T00:00:00Z");
+        var cached = new S3PresignedUrlGenerator(ENDPOINT, AK, SK, REGION, null);
+        var fresh = new S3PresignedUrlGenerator(ENDPOINT, AK, SK, REGION, null);
+        String day1Url = cached.generateUrl("GET", BUCKET, "a.txt", ONE_HOUR, day1, null);
+        String day2Url = cached.generateUrl("GET", BUCKET, "a.txt", ONE_HOUR, day2, null);
+        check(day1Url.equals(fresh.generateUrl("GET", BUCKET, "a.txt", ONE_HOUR, day1, null)),
+                "签名密钥缓存首个日期一致");
+        check(day2Url.equals(fresh.generateUrl("GET", BUCKET, "a.txt", ONE_HOUR, day2, null)),
+                "签名密钥缓存跨日切换一致");
+        check(day1Url.equals(cached.generateUrl("GET", BUCKET, "a.txt", ONE_HOUR, day1, null)),
+                "签名密钥跨日回切一致");
+
+        var amzFormatter = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC);
+        Instant[] edges = {
+                Instant.parse("0999-12-31T23:59:59Z"), Instant.parse("1000-01-01T00:00:00Z"),
+                Instant.parse("9999-12-31T23:59:59Z"), Instant.parse("9999-12-31T23:59:59Z").plusSeconds(1)
+        };
+        for (Instant instant : edges) {
+            String url = fresh.generateUrl("GET", BUCKET, "a.txt", ONE_HOUR, instant, null);
+            check(amzFormatter.format(instant).equals(queryParams(url).get("X-Amz-Date")),
+                    "边界年份时间格式 " + instant);
+        }
+
+        var dateFormatter = DateTimeFormatter.ofPattern("yyyyMMdd").withZone(ZoneOffset.UTC);
+        var random = new Random(20261220L);
+        for (int i = 0; i < 100; i++) {
+            var instant = LocalDateTime.of(1000 + random.nextInt(9000), 1 + random.nextInt(12), 1 + random.nextInt(28),
+                    random.nextInt(24), random.nextInt(60), random.nextInt(60)).toInstant(ZoneOffset.UTC);
+            var params = queryParams(fresh.generateUrl("GET", BUCKET, "a.txt", ONE_HOUR, instant, null));
+            check(amzFormatter.format(instant).equals(params.get("X-Amz-Date")), "随机日期时间格式 " + instant);
+            check(params.get("X-Amz-Credential").startsWith(AK + "%2F" + dateFormatter.format(instant) + "%2F"),
+                    "随机日期凭证范围 " + instant);
+        }
+
+        int threads = 8;
+        int loops = 500;
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<?>> futures = new ArrayList<>();
+        var cold = new S3PresignedUrlGenerator(ENDPOINT, AK, SK, REGION, null);
+        String expectedDay1 = fresh.generateUrl("GET", BUCKET, "a.txt", ONE_HOUR, day1, null);
+        try (ExecutorService pool = Executors.newFixedThreadPool(threads)) {
+            for (int t = 0; t < threads; t++) {
+                futures.add(pool.submit(() -> {
+                    try {
+                        start.await();
+                        for (int i = 0; i < loops; i++) {
+                            Instant instant = (i & 1) == 0 ? day1 : day2;
+                            String expected = instant.equals(day1) ? expectedDay1 : day2Url;
+                            if (!expected.equals(cold.generateUrl("GET", BUCKET, "a.txt", ONE_HOUR, instant, null))) {
+                                throw new AssertionError("冷缓存并发结果不一致");
+                            }
+                        }
+                    } catch (Throwable e) {
+                        throw new RuntimeException(e);
+                    }
+                }));
+            }
+            start.countDown();
+            for (Future<?> future : futures) {
+                try {
+                    future.get(30, TimeUnit.SECONDS);
+                } catch (ExecutionException e) {
+                    pool.shutdownNow();
+                    throw new AssertionError("FAILED: 签名密钥缓存并发异常", e.getCause());
+                } catch (Exception e) {
+                    pool.shutdownNow();
+                    throw new AssertionError("FAILED: 签名密钥缓存并发超时", e);
+                }
+            }
+        }
+        check(true, "冷缓存并发切换日期一致");
     }
 
     @SuppressWarnings("ConstantConditions")
