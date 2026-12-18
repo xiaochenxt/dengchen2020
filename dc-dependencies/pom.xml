@@ -54,11 +54,11 @@
     <redisson.version>4.8.0</redisson.version>
     <zxing.version>3.5.4</zxing.version>
     <openfeign.querydsl.version>7.7</openfeign.querydsl.version>
-    <libphonenumber.version>9.0.45</libphonenumber.version>
+    <libphonenumber.version>9.0.46</libphonenumber.version>
     <mybatis.springboot.version>4.1.0</mybatis.springboot.version>
     <ip2region.version>3.3.8</ip2region.version>
     <software.amazon.awssdk.version>2.59.16</software.amazon.awssdk.version>
-    <playwright.version>1.65.2</playwright.version>
+    <playwright.version>1.66.0</playwright.version>
     <fusionauth-jwt.version>7.0.0</fusionauth-jwt.version>
     <avaje.jsonb.version>3.17</avaje.jsonb.version>
     <avaje-jex-parent>3.7</avaje-jex-parent>
