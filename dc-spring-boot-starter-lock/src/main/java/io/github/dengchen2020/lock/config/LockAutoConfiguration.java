@@ -4,8 +4,10 @@ import io.github.dengchen2020.lock.LockAop;
 import io.github.dengchen2020.lock.annotation.Lock;
 import io.github.dengchen2020.lock.api.RedissonLock;
 import org.aopalliance.intercept.MethodInterceptor;
+import org.jspecify.annotations.Nullable;
 import org.redisson.Redisson;
 import org.redisson.api.RedissonClient;
+import org.redisson.client.codec.StringCodec;
 import org.redisson.config.Config;
 import org.redisson.config.SingleServerConfig;
 import org.springframework.aop.Advisor;
@@ -33,7 +35,8 @@ public final class LockAutoConfiguration {
 
     @Bean
     static RedissonLock redissonLock(Environment environment) {
-        Config config = new Config();
+        var config = new Config();
+        config.setCodec(StringCodec.INSTANCE);
         // redisson4.3.1特别说明不建议使用虚拟线程，原因在于NettyEventLoop不支持使用虚拟线程
         if (environment.getProperty("dc.lock.redisson.netty.use-virtual-thread", boolean.class, false)) config.setNettyExecutor(Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("redisson-netty-", 0).factory()));
         config.setUseScriptCache(true);
@@ -74,7 +77,7 @@ public final class LockAutoConfiguration {
         var advisor = new StaticMethodMatcherPointcutAdvisor(
                 (MethodInterceptor) invocation -> lockAop.getObject().invoke(invocation)) {
             @Override
-            public boolean matches(Method method, Class<?> targetClass) {
+            public boolean matches(Method method, @Nullable Class<?> targetClass) {
                 return method.isAnnotationPresent(Lock.class);
             }
         };
