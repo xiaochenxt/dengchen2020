@@ -1,7 +1,6 @@
 package io.github.dengchen2020.core.jdbc;
 
 import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
 
 import java.util.Objects;
 
@@ -28,7 +27,6 @@ public class PageParam implements Page {
     /**
      * 页码，值>0，默认1
      */
-    @Min(1)
     private int page = 1;
 
     /**
