@@ -9,6 +9,4 @@ package io.github.dengchen2020.core.utils.s3;
  */
 public record S3PresignedUploadUrlInfo(String accessUrl, String uploadUrl) {
 
-
-
 }
