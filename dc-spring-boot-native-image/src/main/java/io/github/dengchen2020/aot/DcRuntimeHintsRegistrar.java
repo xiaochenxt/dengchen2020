@@ -239,6 +239,7 @@ class DcRuntimeHintsRegistrar implements RuntimeHintsRegistrar {
                             TypeReference.of("org.springframework.aop.SpringProxy"),
                             TypeReference.of("org.springframework.aop.framework.Advised"),
                             TypeReference.of("org.springframework.core.DecoratingProxy"))));
+            aotUtils.registerPattern(TypeReference.of("redis.clients.jedis.JedisMetaInfo"), "redis/clients/jedis/pom.properties");
         }
     }
 
