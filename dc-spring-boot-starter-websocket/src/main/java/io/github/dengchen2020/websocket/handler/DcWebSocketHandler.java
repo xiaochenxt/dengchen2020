@@ -129,7 +129,7 @@ public interface DcWebSocketHandler {
      */
     default void send(WebSocketSession session, ByteBuffer byteBuffer, boolean isLast) {
         try {
-            getConcurrentDecorator(session).sendMessage(new BinaryMessage(byteBuffer, isLast));
+            getConcurrentDecorator(session).sendMessage(new BinaryMessage(byteBuffer.duplicate(), isLast));
         } catch (SessionLimitExceededException e) {
             close(session, e.getStatus());
         } catch (Exception e) {
