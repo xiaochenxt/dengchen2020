@@ -12,7 +12,6 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
-import org.springframework.util.ClassUtils;
 import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;
 import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
@@ -20,7 +19,9 @@ import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistra
 import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry;
 import org.springframework.web.socket.server.HandshakeHandler;
 import org.springframework.web.socket.server.HandshakeInterceptor;
+import org.springframework.web.socket.server.jetty.JettyRequestUpgradeStrategy;
 import org.springframework.web.socket.server.standard.ServletServerContainerFactoryBean;
+import org.springframework.web.socket.server.support.DefaultHandshakeHandler;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -86,10 +87,27 @@ public final class SpringWebSocketAutoConfiguration implements WebSocketConfigur
         container.setMaxBinaryMessageBufferSize((int) webSocketProperties.getMaxBinaryMessageBufferSize().toBytes());
         container.setMaxSessionIdleTimeout(webSocketProperties.getMaxSessionIdleTimeout().toMillis());
         container.setAsyncSendTimeout(webSocketProperties.getAsyncSendTimeout().toMillis());
-        boolean jettyWsPresent = ClassUtils.isPresent("org.eclipse.jetty.ee10.websocket.server.JettyWebSocketServerContainer", SpringWebSocketAutoConfiguration.class.getClassLoader());
-        // jetty未适配这种配置方式
-        if (jettyWsPresent) throw new IllegalStateException("Jetty WebSocket is not supported");
         return container;
+    }
+
+    /**
+     * Jetty下配置websocket容器
+     */
+    @ConditionalOnClass(name = "org.eclipse.jetty.ee10.websocket.server.JettyWebSocketServerContainer")
+    @Configuration(proxyBeanMethods = false)
+    static class JettyWebSocketConfiguration {
+
+        @Bean
+        @ConditionalOnMissingBean
+        DefaultHandshakeHandler jettyHandshakeHandler(WebSocketProperties webSocketProperties) {
+            JettyRequestUpgradeStrategy strategy = new JettyRequestUpgradeStrategy();
+            strategy.addWebSocketConfigurer(configurable -> {
+                configurable.setMaxTextMessageSize(webSocketProperties.getMaxTextMessageBufferSize().toBytes());
+                configurable.setMaxBinaryMessageSize(webSocketProperties.getMaxBinaryMessageBufferSize().toBytes());
+                configurable.setIdleTimeout(webSocketProperties.getMaxSessionIdleTimeout());
+            });
+            return new DefaultHandshakeHandler(strategy);
+        }
     }
 
 }
