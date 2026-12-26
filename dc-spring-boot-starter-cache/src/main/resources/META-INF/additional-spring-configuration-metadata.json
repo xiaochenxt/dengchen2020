@@ -1,0 +1,25 @@
+{
+  "properties": [
+    {
+      "name": "spring.cache.type",
+      "type": "java.lang.String",
+      "description": "缓存实现类型：caffeine 或 redis .",
+      "defaultValue": "caffeine"
+    }
+  ],
+  "hints": [
+    {
+      "name": "spring.cache.type",
+      "values": [
+        {
+          "value": "caffeine",
+          "description": "Caffeine缓存，引入redis后在缓存清除时会自动同步清除其他节点的缓存 ."
+        },
+        {
+          "value": "redis",
+          "description": "Redis缓存 ."
+        }
+      ]
+    }
+  ]
+}

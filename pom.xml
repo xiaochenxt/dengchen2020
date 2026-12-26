@@ -1,0 +1,43 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>io.github.dengchen2020</groupId>
+    <artifactId>dc</artifactId>
+    <version>26.1219.41</version>
+    <packaging>pom</packaging>
+
+    <name>${project.artifactId}</name>
+    <description>聚合构建全部模块，一次 deploy 生成并发布单个 Central bundle（本模块自身不发布）</description>
+
+    <modules>
+        <module>dc-dependencies</module>
+        <module>dc-spring-boot-starter-parent</module>
+        <module>dc-utils</module>
+        <module>dc-spring-boot-native-image</module>
+        <module>jackson-ext</module>
+        <module>dc-spring-boot-starter-cache</module>
+        <module>dc-spring-boot-starter-core</module>
+        <module>dc-spring-boot-starter-id-generator</module>
+        <module>dc-spring-boot-starter-ip</module>
+        <module>dc-spring-boot-starter-jpa</module>
+        <module>dc-spring-boot-starter-lock</module>
+        <module>dc-spring-boot-starter-message</module>
+        <module>dc-spring-boot-starter-ratelimiter</module>
+        <module>dc-spring-boot-starter-security</module>
+        <module>dc-spring-boot-starter-websocket</module>
+    </modules>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-deploy-plugin</artifactId>
+                <version>3.2.0</version>
+                <configuration>
+                    <skip>true</skip>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>
