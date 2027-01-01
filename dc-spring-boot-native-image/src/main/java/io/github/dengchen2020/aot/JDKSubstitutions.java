@@ -1,0 +1,489 @@
+package io.github.dengchen2020.aot;
+
+import com.oracle.svm.core.annotate.Alias;
+import com.oracle.svm.core.annotate.Substitute;
+import com.oracle.svm.core.annotate.TargetClass;
+import io.github.dengchen2020.aot.utils.IsLinux;
+import io.github.dengchen2020.aot.utils.IsNotLibericaNIK;
+import io.github.dengchen2020.aot.utils.IsWindows;
+import io.github.dengchen2020.aot.utils.JavaVersionLessThan25;
+
+import java.awt.*;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Properties;
+
+/**
+ * Getting .pfb/.pfa files to work would require additional runtime re-init adjustments.
+ * We are not doing that unless there is an explicit demand.
+ */
+@TargetClass(className = "sun.font.Type1Font")
+final class Target_sun_font_Type1Font {
+    @Substitute
+    private void verifyPFA(ByteBuffer bb) throws FontFormatException {
+        throw new FontFormatException(
+                ".pfa font files are not supported. Use TrueType fonts, i.e. .ttf files.");
+    }
+
+    @Substitute
+    private void verifyPFB(ByteBuffer bb) throws FontFormatException {
+        throw new FontFormatException(
+                ".pfb font files are not supported. Use TrueType fonts, i.e. .ttf files.");
+    }
+}
+
+/**
+ * AWT source code does not take into account a situation where "java.home" does not
+ * exist. It looks for default fonts in conf/fonts and lib dirs. It is O.K. if there are
+ * none as then system fonts are used instead. If the directory structure as such does not exist,
+ * the code path fails though.
+ *
+ * We create a dummy "java.home" in "java.io.tmpdir" and we set it at a reasonable place via
+ * substitution.
+ */
+@TargetClass(className = "sun.awt.FontConfiguration", onlyWith = { IsNotLibericaNIK.class, IsLinux.class })
+final class Target_sun_awt_FontConfiguration_Linux {
+    @Alias
+    protected static String osVersion;
+    @Alias
+    protected static String osName;
+
+    @Substitute
+    protected void setOsNameAndVersion() {
+        final Path javaHome = Path.of(System.getProperty("java.io.tmpdir"), "awt-tmp-fonts");
+        try {
+            System.setProperty("java.home", javaHome.toString());
+            osName = System.getProperty("os.name", "unknown");
+            osVersion = System.getProperty("os.version");
+            Files.createDirectories(javaHome.resolve("lib"));
+            Files.createDirectories(javaHome.resolve("conf").resolve("fonts"));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Unable to set tmp java.home for FontConfig Quarkus AWT usage in " + javaHome, e);
+        }
+    }
+}
+
+/**
+ * See Target_sun_awt_FontConfiguration_Linux, for context.
+ *
+ * Windows doesn't have fontconfig package and its config file installed like Linux has.
+ * Java runtime looks for the config file inside our fake JAVA_HOME.
+ * We provide a skeleton, i18n ignorant version to satisfy the basic headless fonts processing.
+ */
+@TargetClass(className = "sun.awt.FontConfiguration", onlyWith = {IsNotLibericaNIK.class, IsWindows.class})
+final class Target_sun_awt_FontConfiguration_Windows {
+    @Alias
+    protected static String osVersion;
+    @Alias
+    protected static String osName;
+
+    @Substitute
+    protected void setOsNameAndVersion() {
+        final Path javaHome = Path.of(System.getProperty("java.io.tmpdir"), "awt-tmp-fonts");
+        try {
+            System.setProperty("java.home", javaHome.toString());
+            osName = System.getProperty("os.name", "unknown");
+            osVersion = System.getProperty("os.version");
+            Files.createDirectories(javaHome.resolve("lib"));
+            Files.createDirectories(javaHome.resolve("conf").resolve("fonts"));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Unable to set tmp java.home for FontConfig Quarkus AWT usage in " + javaHome, e);
+        }
+        final Path configFile = javaHome.resolve("lib").resolve("fontconfig.properties");
+        try {
+            if (!Files.exists(configFile)) {
+                // JAVA_HOME/lib/fontconfig.properties.src
+                final String minimalConfig = """
+                        # Version
+                        
+                        version=1
+                        
+                        # Component Font Mappings
+                        
+                        allfonts.chinese-ms936=SimSun
+                        allfonts.chinese-ms936-extb=SimSun-ExtB
+                        allfonts.chinese-gb18030=SimSun-18030
+                        allfonts.chinese-gb18030-extb=SimSun-ExtB
+                        allfonts.chinese-hkscs=MingLiU_HKSCS
+                        allfonts.chinese-ms950-extb=MingLiU-ExtB
+                        allfonts.devanagari=Mangal
+                        allfonts.bengali=Vrinda
+                        allfonts.gujarati=Shruti
+                        allfonts.gurmukhi=Raavi
+                        allfonts.kannada=Tunga
+                        allfonts.malayalam=Kartika
+                        allfonts.oriya=Kalinga
+                        allfonts.sinhala=Iskoola Pota
+                        allfonts.tamil=Latha
+                        allfonts.telugu=Gautami
+                        allfonts.khmer=Khmer UI
+                        allfonts.mongolian=Mongolian Baiti
+                        allfonts.myanmar=Myanmar Text
+                        allfonts.dingbats=Wingdings
+                        allfonts.symbol=Symbol
+                        allfonts.symbols=Segoe UI Symbol
+                        allfonts.thai=DokChampa
+                        allfonts.georgian=Sylfaen
+                        allfonts.korean-fallback=Malgun Gothic
+                        
+                        serif.plain.alphabetic=Times New Roman
+                        serif.plain.chinese-ms950=MingLiU
+                        serif.plain.chinese-ms950-extb=MingLiU-ExtB
+                        serif.plain.hebrew=David
+                        serif.plain.japanese=MS Mincho
+                        serif.plain.korean=Batang
+                        
+                        serif.bold.alphabetic=Times New Roman Bold
+                        serif.bold.chinese-ms950=PMingLiU
+                        serif.bold.chinese-ms950-extb=PMingLiU-ExtB
+                        serif.bold.hebrew=David Bold
+                        serif.bold.japanese=MS Mincho
+                        serif.bold.korean=Batang
+                        
+                        serif.italic.alphabetic=Times New Roman Italic
+                        serif.italic.chinese-ms950=PMingLiU
+                        serif.italic.chinese-ms950-extb=PMingLiU-ExtB
+                        serif.italic.hebrew=David
+                        serif.italic.japanese=MS Mincho
+                        serif.italic.korean=Batang
+                        
+                        serif.bolditalic.alphabetic=Times New Roman Bold Italic
+                        serif.bolditalic.chinese-ms950=PMingLiU
+                        serif.bolditalic.chinese-ms950-extb=PMingLiU-ExtB
+                        serif.bolditalic.hebrew=David Bold
+                        serif.bolditalic.japanese=MS Mincho
+                        serif.bolditalic.korean=Batang
+                        
+                        sansserif.plain.alphabetic=Arial
+                        sansserif.plain.chinese-ms950=MingLiU
+                        sansserif.plain.chinese-ms950-extb=MingLiU-ExtB
+                        sansserif.plain.hebrew=David
+                        sansserif.plain.japanese=MS Gothic
+                        sansserif.plain.korean=Malgun Gothic
+                        
+                        sansserif.bold.alphabetic=Arial Bold
+                        sansserif.bold.chinese-ms950=PMingLiU
+                        sansserif.bold.chinese-ms950-extb=PMingLiU-ExtB
+                        sansserif.bold.hebrew=David Bold
+                        sansserif.bold.japanese=MS Gothic
+                        sansserif.bold.korean=Malgun Gothic Bold
+                        
+                        sansserif.italic.alphabetic=Arial Italic
+                        sansserif.italic.chinese-ms950=PMingLiU
+                        sansserif.italic.chinese-ms950-extb=PMingLiU-ExtB
+                        sansserif.italic.hebrew=David
+                        sansserif.italic.japanese=MS Gothic
+                        sansserif.italic.korean=Malgun Gothic
+                        
+                        sansserif.bolditalic.alphabetic=Arial Bold Italic
+                        sansserif.bolditalic.chinese-ms950=PMingLiU
+                        sansserif.bolditalic.chinese-ms950-extb=PMingLiU-ExtB
+                        sansserif.bolditalic.hebrew=David Bold
+                        sansserif.bolditalic.japanese=MS Gothic
+                        sansserif.bolditalic.korean=Malgun Gothic Bold
+                        
+                        monospaced.plain.alphabetic=Courier New
+                        monospaced.plain.chinese-ms950=MingLiU
+                        monospaced.plain.chinese-ms950-extb=MingLiU-ExtB
+                        monospaced.plain.hebrew=Courier New
+                        monospaced.plain.japanese=MS Gothic
+                        monospaced.plain.korean=GulimChe
+                        
+                        monospaced.bold.alphabetic=Courier New Bold
+                        monospaced.bold.chinese-ms950=PMingLiU
+                        monospaced.bold.chinese-ms950-extb=PMingLiU-ExtB
+                        monospaced.bold.hebrew=Courier New Bold
+                        monospaced.bold.japanese=MS Gothic
+                        monospaced.bold.korean=GulimChe
+                        
+                        monospaced.italic.alphabetic=Courier New Italic
+                        monospaced.italic.chinese-ms950=PMingLiU
+                        monospaced.italic.chinese-ms950-extb=PMingLiU-ExtB
+                        monospaced.italic.hebrew=Courier New
+                        monospaced.italic.japanese=MS Gothic
+                        monospaced.italic.korean=GulimChe
+                        
+                        monospaced.bolditalic.alphabetic=Courier New Bold Italic
+                        monospaced.bolditalic.chinese-ms950=PMingLiU
+                        monospaced.bolditalic.chinese-ms950-extb=PMingLiU-ExtB
+                        monospaced.bolditalic.hebrew=Courier New Bold
+                        monospaced.bolditalic.japanese=MS Gothic
+                        monospaced.bolditalic.korean=GulimChe
+                        
+                        dialog.plain.alphabetic=Arial
+                        dialog.plain.chinese-ms950=MingLiU
+                        dialog.plain.chinese-ms950-extb=MingLiU-ExtB
+                        dialog.plain.hebrew=David
+                        dialog.plain.japanese=MS Gothic
+                        dialog.plain.korean=Malgun Gothic
+                        
+                        dialog.bold.alphabetic=Arial Bold
+                        dialog.bold.chinese-ms950=PMingLiU
+                        dialog.bold.chinese-ms950-extb=PMingLiU-ExtB
+                        dialog.bold.hebrew=David Bold
+                        dialog.bold.japanese=MS Gothic
+                        dialog.bold.korean=Malgun Gothic Bold
+                        
+                        dialog.italic.alphabetic=Arial Italic
+                        dialog.italic.chinese-ms950=PMingLiU
+                        dialog.italic.chinese-ms950-extb=PMingLiU-ExtB
+                        dialog.italic.hebrew=David
+                        dialog.italic.japanese=MS Gothic
+                        dialog.italic.korean=Malgun Gothic
+                        
+                        dialog.bolditalic.alphabetic=Arial Bold Italic
+                        dialog.bolditalic.chinese-ms950=PMingLiU
+                        dialog.bolditalic.chinese-ms950-extb=PMingLiU-ExtB
+                        dialog.bolditalic.hebrew=David Bold
+                        dialog.bolditalic.japanese=MS Gothic
+                        dialog.bolditalic.korean=Malgun Gothic Bold
+                        
+                        dialoginput.plain.alphabetic=Courier New
+                        dialoginput.plain.chinese-ms950=MingLiU
+                        dialoginput.plain.chinese-ms950-extb=MingLiU-ExtB
+                        dialoginput.plain.hebrew=David
+                        dialoginput.plain.japanese=MS Gothic
+                        dialoginput.plain.korean=Gulim
+                        
+                        dialoginput.bold.alphabetic=Courier New Bold
+                        dialoginput.bold.chinese-ms950=PMingLiU
+                        dialoginput.bold.chinese-ms950-extb=PMingLiU-ExtB
+                        dialoginput.bold.hebrew=David Bold
+                        dialoginput.bold.japanese=MS Gothic
+                        dialoginput.bold.korean=Gulim
+                        
+                        dialoginput.italic.alphabetic=Courier New Italic
+                        dialoginput.italic.chinese-ms950=PMingLiU
+                        dialoginput.italic.chinese-ms950-extb=PMingLiU-ExtB
+                        dialoginput.italic.hebrew=David
+                        dialoginput.italic.japanese=MS Gothic
+                        dialoginput.italic.korean=Gulim
+                        
+                        dialoginput.bolditalic.alphabetic=Courier New Bold Italic
+                        dialoginput.bolditalic.chinese-ms950=PMingLiU
+                        dialoginput.bolditalic.chinese-ms950-extb=PMingLiU-ExtB
+                        dialoginput.bolditalic.hebrew=David Bold
+                        dialoginput.bolditalic.japanese=MS Gothic
+                        dialoginput.bolditalic.korean=Gulim
+                        
+                        # Search Sequences
+                        
+                        sequence.allfonts=alphabetic/default,dingbats,symbol
+                        
+                        sequence.serif.GBK=alphabetic,chinese-ms936,dingbats,symbol,chinese-ms936-extb
+                        sequence.sansserif.GBK=alphabetic,chinese-ms936,dingbats,symbol,chinese-ms936-extb
+                        sequence.monospaced.GBK=chinese-ms936,alphabetic,dingbats,symbol,chinese-ms936-extb
+                        sequence.dialog.GBK=alphabetic,chinese-ms936,dingbats,symbol,chinese-ms936-extb
+                        sequence.dialoginput.GBK=alphabetic,chinese-ms936,dingbats,symbol,chinese-ms936-extb
+                        
+                        sequence.serif.GB18030=alphabetic,chinese-gb18030,dingbats,symbol,chinese-gb18030-extb
+                        sequence.sansserif.GB18030=alphabetic,chinese-gb18030,dingbats,symbol,chinese-gb18030-extb
+                        sequence.monospaced.GB18030=chinese-gb18030,alphabetic,dingbats,symbol,chinese-gb18030-extb
+                        sequence.dialog.GB18030=alphabetic,chinese-gb18030,dingbats,symbol,chinese-gb18030-extb
+                        sequence.dialoginput.GB18030=alphabetic,chinese-gb18030,dingbats,symbol,chinese-gb18030-extb
+                        
+                        sequence.serif.x-windows-950=alphabetic,chinese-ms950,dingbats,symbol,chinese-ms950-extb
+                        sequence.sansserif.x-windows-950=alphabetic,chinese-ms950,dingbats,symbol,chinese-ms950-extb
+                        sequence.monospaced.x-windows-950=chinese-ms950,alphabetic,dingbats,symbol,chinese-ms950-extb
+                        sequence.dialog.x-windows-950=alphabetic,chinese-ms950,dingbats,symbol,chinese-ms950-extb
+                        sequence.dialoginput.x-windows-950=alphabetic,chinese-ms950,dingbats,symbol,chinese-ms950-extb
+                        
+                        sequence.serif.x-MS950-HKSCS=alphabetic,chinese-ms950,chinese-hkscs,dingbats,symbol,chinese-ms950-extb
+                        sequence.sansserif.x-MS950-HKSCS=alphabetic,chinese-ms950,chinese-hkscs,dingbats,symbol,chinese-ms950-extb
+                        sequence.monospaced.x-MS950-HKSCS=chinese-ms950,alphabetic,chinese-hkscs,dingbats,symbol,chinese-ms950-extb
+                        sequence.dialog.x-MS950-HKSCS=alphabetic,chinese-ms950,chinese-hkscs,dingbats,symbol,chinese-ms950-extb
+                        sequence.dialoginput.x-MS950-HKSCS=alphabetic,chinese-ms950,chinese-hkscs,dingbats,symbol,chinese-ms950-extb
+                        
+                        sequence.serif.x-MS950-HKSCS-XP=alphabetic,chinese-ms950,chinese-hkscs,dingbats,symbol,chinese-ms950-extb
+                        sequence.sansserif.x-MS950-HKSCS-XP=alphabetic,chinese-ms950,chinese-hkscs,dingbats,symbol,chinese-ms950-extb
+                        sequence.monospaced.x-MS950-HKSCS-XP=chinese-ms950,alphabetic,chinese-hkscs,dingbats,symbol,chinese-ms950-extb
+                        sequence.dialog.x-MS950-HKSCS-XP=alphabetic,chinese-ms950,chinese-hkscs,dingbats,symbol,chinese-ms950-extb
+                        sequence.dialoginput.x-MS950-HKSCS-XP=alphabetic,chinese-ms950,chinese-hkscs,dingbats,symbol,chinese-ms950-extb
+                        
+                        sequence.allfonts.UTF-8.hi=alphabetic/1252,devanagari,dingbats,symbol
+                        sequence.allfonts.UTF-8.ja=alphabetic,japanese,dingbats,symbol
+                        sequence.allfonts.UTF-8.ko=alphabetic,korean,dingbats,symbol
+                        
+                        sequence.allfonts.windows-1255=hebrew,alphabetic/1252,dingbats,symbol
+                        
+                        sequence.serif.windows-31j=alphabetic,japanese,dingbats,symbol
+                        sequence.sansserif.windows-31j=alphabetic,japanese,dingbats,symbol
+                        sequence.monospaced.windows-31j=japanese,alphabetic,dingbats,symbol
+                        sequence.dialog.windows-31j=alphabetic,japanese,dingbats,symbol
+                        sequence.dialoginput.windows-31j=alphabetic,japanese,dingbats,symbol
+                        
+                        sequence.serif.x-windows-949=alphabetic,korean,dingbats,symbol
+                        sequence.sansserif.x-windows-949=alphabetic,korean,dingbats,symbol
+                        sequence.monospaced.x-windows-949=korean,alphabetic,dingbats,symbol
+                        sequence.dialog.x-windows-949=alphabetic,korean,dingbats,symbol
+                        sequence.dialoginput.x-windows-949=alphabetic,korean,dingbats,symbol
+                        
+                        sequence.allfonts.x-windows-874=alphabetic,thai,dingbats,symbol
+                        
+                        sequence.fallback=symbols,\\
+                                          chinese-ms950,chinese-hkscs,chinese-ms936,chinese-gb18030,\\
+                                          japanese,korean-fallback,chinese-ms950-extb,chinese-ms936-extb,\\
+                                          georgian,devanagari,bengali,gujarati,gurmukhi,kannada,\\
+                                          malayalam,oriya,sinhala,tamil,telugu,thai,khmer,mongolian,\\
+                                          myanmar
+                        
+                        # Exclusion Ranges
+                        
+                        exclusion.alphabetic=0700-1cff,1d80-1e9f,1f00-2017,2020-20ab,20ad-20b8,20bb-20bc,20be-f8ff
+                        exclusion.chinese-gb18030=0390-03d6,2200-22ef,2701-27be
+                        exclusion.hebrew=0041-005a,0060-007a,007f-00ff,20ac-20ac
+                        
+                        # Monospaced to Proportional width variant mapping
+                        # (Experimental private syntax)
+                        proportional.MS_Gothic=MS PGothic
+                        proportional.MS_Mincho=MS PMincho
+                        proportional.MingLiU=PMingLiU
+                        proportional.MingLiU-ExtB=PMingLiU-ExtB
+                        
+                        # Font File Names
+                        
+                        filename.Arial=ARIAL.TTF
+                        filename.Arial_Bold=ARIALBD.TTF
+                        filename.Arial_Italic=ARIALI.TTF
+                        filename.Arial_Bold_Italic=ARIALBI.TTF
+                        
+                        filename.Courier_New=COUR.TTF
+                        filename.Courier_New_Bold=COURBD.TTF
+                        filename.Courier_New_Italic=COURI.TTF
+                        filename.Courier_New_Bold_Italic=COURBI.TTF
+                        
+                        filename.Times_New_Roman=TIMES.TTF
+                        filename.Times_New_Roman_Bold=TIMESBD.TTF
+                        filename.Times_New_Roman_Italic=TIMESI.TTF
+                        filename.Times_New_Roman_Bold_Italic=TIMESBI.TTF
+                        
+                        filename.SimSun=SIMSUN.TTC
+                        filename.SimSun-18030=SIMSUN18030.TTC
+                        filename.SimSun-ExtB=SIMSUNB.TTF
+                        
+                        filename.MingLiU=MINGLIU.TTC
+                        filename.MingLiU-ExtB=MINGLIUB.TTC
+                        filename.PMingLiU=MINGLIU.TTC
+                        filename.PMingLiU-ExtB=MINGLIUB.TTC
+                        filename.MingLiU_HKSCS=hkscsm3u.ttf
+                        
+                        filename.David=DAVID.TTF
+                        filename.David_Bold=DAVIDBD.TTF
+                        
+                        filename.MS_Mincho=MSMINCHO.TTC
+                        filename.MS_PMincho=MSMINCHO.TTC
+                        filename.MS_Gothic=MSGOTHIC.TTC
+                        filename.MS_PGothic=MSGOTHIC.TTC
+                        
+                        filename.Gulim=gulim.TTC
+                        filename.Batang=batang.TTC
+                        filename.GulimChe=gulim.TTC
+                        
+                        filename.Gautami=gautami.ttf
+                        filename.Iskoola_Pota=iskpota.ttf
+                        filename.Kalinga=kalinga.ttf
+                        filename.Kartika=kartika.ttf
+                        filename.Latha=latha.ttf
+                        filename.Mangal=MANGAL.TTF
+                        filename.Raavi=raavi.ttf
+                        filename.Shruti=shruti.ttf
+                        filename.Tunga=TUNGA.TTF
+                        filename.Vrinda=vrinda.ttf
+                        filename.DokChampa=dokchamp.ttf
+                        filename.Khmer_UI=KhmerUI.ttf
+                        filename.Mongolian_Baiti=monbaiti.ttf
+                        filename.Myanmar_Text=mmrtext.ttf
+                        filename.Symbol=SYMBOL.TTF
+                        filename.Wingdings=WINGDING.TTF
+                        
+                        filename.Sylfaen=sylfaen.ttf
+                        filename.Segoe_UI_Symbol=SEGUISYM.TTF
+                        filename.Malgun_Gothic=malgun.ttf
+                        filename.Malgun_Gothic_Bold=malgunbd.TTF
+                        
+                        """;
+                Files.writeString(configFile, minimalConfig, StandardCharsets.UTF_8);
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to write Windows " + configFile.toAbsolutePath(), e);
+        }
+    }
+}
+
+/**
+ * Cut the dependency on Swing and Printing - we support server side, headless mode.
+ * TODO: If an extension in Quarkiverse complains, we revisit it here.
+ */
+@TargetClass(className = "sun.awt.windows.WToolkit", onlyWith = IsWindows.class)
+final class Target_sun_awt_windows_WToolkit {
+
+    @Substitute
+    public PrintJob getPrintJob(Frame frame, String jobtitle, Properties props) {
+        throw new UnsupportedOperationException("Printing is not supported with Quarkus AWT extension.");
+    }
+
+    @Substitute
+    public PrintJob getPrintJob(Frame frame, String jobtitle, JobAttributes jobAttributes, PageAttributes pageAttributes) {
+        throw new UnsupportedOperationException("Printing is not supported with Quarkus AWT extension.");
+    }
+}
+
+/**
+ * Cut ties to windowing, desktop
+ * TODO: If an extension in Quarkiverse complains, we revisit it here.
+ */
+@TargetClass(className = "sun.awt.windows.WObjectPeer", onlyWith = IsWindows.class)
+final class Target_sun_awt_windows_WObjectPeer {
+    @Substitute
+    private static void initIDs() {
+        // no-op, no pData, destroyed, target
+    }
+}
+
+/**
+ * Cut ties to D3D, accelerated desktop, etc.
+ * Forces software rendering.
+ * TODO: If an extension in Quarkiverse complains, we revisit it here.
+ */
+@TargetClass(className = "sun.java2d.windows.WindowsFlags", onlyWith = IsWindows.class)
+final class Target_sun_java2d_windows_WindowsFlags {
+    @Substitute
+    private static boolean initNativeFlags() {
+        return false;
+    }
+}
+
+/**
+ * This is needed for JDK 21, it's not necessary for JDK 25.
+ * We don't need to go down the Swing route initialization of popup menus
+ * for server-side headless mode.
+ * TODO: If an extension in Quarkiverse complains, we revisit it here.
+ */
+@TargetClass(className = "sun.awt.im.ExecutableInputMethodManager", onlyWith = { IsWindows.class, JavaVersionLessThan25.class })
+final class Target_sun_awt_im_ExecutableInputMethodManager {
+    @Substitute
+    private void run() {
+        // No-op
+    }
+}
+
+/**
+ * This is needed for JDK 21, it's not necessary for JDK 25.
+ * We don't need to go down the Swing route initialization of the composition area
+ * for server-side headless mode.
+ * TODO: If an extension in Quarkiverse complains, we revisit it here.
+ */
+@TargetClass(className = "sun.awt.im.CompositionAreaHandler", onlyWith = { IsWindows.class, JavaVersionLessThan25.class })
+final class Target_sun_awt_im_CompositionAreaHandler {
+    @Substitute
+    private void createCompositionArea() {
+        // No-op
+    }
+}
+
+public class JDKSubstitutions {
+}

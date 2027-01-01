@@ -1,0 +1,11 @@
+io.github.dengchen2020.core.config.BaseAutoConfiguration
+io.github.dengchen2020.core.scheduled.SchedulingAutoConfiguration
+io.github.dengchen2020.core.redis.RedisDependencyAutoConfiguration
+io.github.dengchen2020.core.jackson.JacksonAutoConfiguration
+io.github.dengchen2020.core.amqp.rabbitmq091.RabbitAutoConfiguration
+io.github.dengchen2020.core.validation.DcValidationAutoConfiguration
+io.github.dengchen2020.core.validation.DcValidationCustomizerAutoConfiguration
+io.github.dengchen2020.core.web.mvc.DcWebAutoConfiguration
+io.github.dengchen2020.core.web.mvc.StaticServletAutoConfiguration
+io.github.dengchen2020.core.jsonb.JsonbAutoConfiguration
+io.github.dengchen2020.core.utils.SpringUtilsInitialize
